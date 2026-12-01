@@ -50,22 +50,22 @@ export function buildProps(maze,scene,stoneMap,stoneNormal,models={}){
       a.position.set(cx,0,cz);if(along==='x')a.rotation.y=Math.PI/2;g.add(a);count.arch++;continue}
     // statue against a wall in a corridor cell (Anubis-style jackal guardian)
     // dead end: carved sarcophagus against the back wall
-    if(nw===3&&rnd()<.8){const wi=walls.findIndex(Boolean);const d=nb[wi];const sar=makeSarcophagus(stoneMap,stoneNormal);sar.scale.setScalar(.86);const px=cx+d[0]*(CELL/2-.62),pz=cz+d[1]*(CELL/2-.62);sar.position.set(px,0,pz);sar.rotation.y=d[0]?Math.PI/2:0;g.add(sar);
-      for(const k of[-.7,0,.7]){maze.obstacles.push({x:px+(d[0]?0:k),z:pz+(d[0]?k:0),r:.5})}count.sarc=(count.sarc||0)+1;
+    if(nw===3&&rnd()<.8){const wi=walls.findIndex(Boolean);const d=nb[wi];
+      // Prefer the authored detailed GLB sarcophagus; keep the procedural fallback for safety.
+      const sm=M('carved-limestone-sarcophagus');let sar;
+      if(sm){const span=Math.max(sm.size.x,sm.size.z)||1;sar=place(sm,2.25/span)}else{sar=makeSarcophagus(stoneMap,stoneNormal);sar.scale.setScalar(.86)}
+      const px=cx+d[0]*(CELL/2-.62),pz=cz+d[1]*(CELL/2-.62);sar.position.set(px,0,pz);sar.rotation.y=d[0]?Math.PI/2:0;g.add(sar);
+      for(const k of[-.7,0,.7]){maze.obstacles.push({x:px+(d[0]?0:k),z:pz+(d[1]?k:0),r:.5})}count.sarc=(count.sarc||0)+1;
       if(M('coin-purse-spilled-gold')){const c=place(M('coin-purse-spilled-gold'),2.2);c.position.set(cx-d[0]*.2,0,cz-d[1]*.2);c.position.x+= d[1]?.9:0;c.position.z+= d[0]?.9:0;c.rotation.y=rnd()*6;g.add(c)}
       continue}
     if(nw>=1&&nw<=2&&r>=.2&&r<.24&&M('anubis')){const wi=walls.findIndex(Boolean);const d=nb[wi];const gd=makeAnubis(M('anubis'),stoneMap,stoneNormal);const px=cx+d[0]*(CELL/2-.5),pz=cz+d[1]*(CELL/2-.5);gd.position.set(px,0,pz);gd.rotation.y=Math.atan2(-d[0],-d[1]);g.add(gd);maze.obstacles.push({x:px,z:pz,r:.55});maze.statues=(maze.statues||[]).concat([{x:px,z:pz}]);count.statue++;continue}
     if(nw>=1&&nw<=2&&r>=.2&&r<.24){const wi=walls.findIndex(Boolean);const d=nb[wi];const st=new THREE.Group();
-      const ped=new THREE.Mesh(new THREE.BoxGeometry(.9,.35,.7),dark);ped.position.y=.18;st.add(ped);
-      const leg=new THREE.Mesh(new THREE.BoxGeometry(.5,1.0,.3),darkStone);leg.position.y=.85;st.add(leg);
-      const tor=new THREE.Mesh(new THREE.BoxGeometry(.62,.75,.34),darkStone);tor.position.y=1.7;st.add(tor);
-      const kilt=new THREE.Mesh(new THREE.CylinderGeometry(.27,.36,.4,4,1),blue);kilt.position.y=1.25;kilt.rotation.y=Math.PI/4;kilt.scale.z=.6;st.add(kilt);
-      const neck=new THREE.Mesh(new THREE.BoxGeometry(.2,.2,.2),darkStone);neck.position.y=2.15;st.add(neck);
-      const head=new THREE.Mesh(new THREE.BoxGeometry(.26,.28,.3),darkStone);head.position.y=2.35;st.add(head);
-      const snout=new THREE.Mesh(new THREE.ConeGeometry(.1,.42,6),darkStone);snout.rotation.x=Math.PI/2;snout.position.set(0,2.3,.34);st.add(snout);
-      for(const s of[-1,1]){const ear=new THREE.Mesh(new THREE.ConeGeometry(.07,.42,5),darkStone);ear.position.set(s*.1,2.68,-.02);st.add(ear);const arm=new THREE.Mesh(new THREE.BoxGeometry(.12,.7,.14),darkStone);arm.position.set(s*.38,1.7,0);st.add(arm)}
-      const collar=new THREE.Mesh(new THREE.TorusGeometry(.2,.05,8,16),gold);collar.position.y=2.02;collar.rotation.x=Math.PI/2;st.add(collar);
-      const px=cx+d[0]*(CELL/2-.45),pz=cz+d[1]*(CELL/2-.45);st.position.set(px,0,pz);st.rotation.y=Math.atan2(-d[0],-d[1]);g.add(st);maze.obstacles.push({x:px,z:pz,r:.42});count.statue++;continue}
+      const ped=new THREE.Mesh(new THREE.BoxGeometry(.95,.38,.82),dark);ped.position.y=.19;st.add(ped);
+      // Use actual detailed statue GLBs instead of the old box-built placeholder figure.
+      const statueModel=M(rnd()<.58?'stone-figure-red-bib':'stone-feline-guardian');
+      if(statueModel){const h=statueModel.size.y||2.5;const figure=place(statueModel,2.35/h);figure.position.y=.38;st.add(figure)}
+      else {const leg=new THREE.Mesh(new THREE.BoxGeometry(.5,1.0,.3),darkStone);leg.position.y=.85;st.add(leg);const tor=new THREE.Mesh(new THREE.BoxGeometry(.62,.75,.34),darkStone);tor.position.y=1.7;st.add(tor);const head=new THREE.Mesh(new THREE.BoxGeometry(.26,.28,.3),darkStone);head.position.y=2.35;st.add(head)}
+      const px=cx+d[0]*(CELL/2-.45),pz=cz+d[1]*(CELL/2-.45);st.position.set(px,0,pz);st.rotation.y=Math.atan2(-d[0],-d[1]);g.add(st);maze.obstacles.push({x:px,z:pz,r:.48});count.statue++;continue}
     // jars (clustered near walls)
     if(nw>=1&&r>=.24&&r<.34&&M('standing-amphora')){const wi=walls.findIndex(Boolean),d=nb[wi];const n=1+Math.floor(rnd()*2);
       for(let k=0;k<n;k++){const t=rnd();const nm=t<.45?'standing-amphora':t<.7?'lying-amphora':'half-buried-storage-jar';if(!M(nm))continue;const sc=nm==='half-buried-storage-jar'?.42:nm==='lying-amphora'?1.15:1.25+rnd()*.3;

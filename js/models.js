@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import {GLTFLoader} from '../vendor/loaders/GLTFLoader.js';
 import {KTX2Loader} from '../vendor/loaders/KTX2Loader.js';
 import {MeshoptDecoder} from '../vendor/libs/meshopt_decoder.module.js';
-export const MODEL_NAMES=['anubis','standing-amphora','lying-amphora','half-buried-storage-jar','handheld-torch','wall-torch-bracket','coin-purse-spilled-gold','clay-oil-lamp','vault-pillar'];
+export const MODEL_NAMES=['anubis','standing-amphora','lying-amphora','half-buried-storage-jar','handheld-torch','wall-torch-bracket','coin-purse-spilled-gold','clay-oil-lamp','vault-pillar','carved-limestone-sarcophagus','stone-figure-red-bib','stone-feline-guardian'];
 export async function loadModels(renderer){
   const out={};const ktx=new KTX2Loader().setTranscoderPath('vendor/libs/basis/').detectSupport(renderer);
   const gl=new GLTFLoader().setKTX2Loader(ktx).setMeshoptDecoder(MeshoptDecoder);
