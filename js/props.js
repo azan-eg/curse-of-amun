@@ -58,7 +58,14 @@ export function buildProps(maze,scene,stoneMap,stoneNormal,models={}){
       for(const k of[-.7,0,.7]){maze.obstacles.push({x:px+(d[0]?0:k),z:pz+(d[1]?k:0),r:.5})}count.sarc=(count.sarc||0)+1;
       if(M('coin-purse-spilled-gold')){const c=place(M('coin-purse-spilled-gold'),2.2);c.position.set(cx-d[0]*.2,0,cz-d[1]*.2);c.position.x+= d[1]?.9:0;c.position.z+= d[0]?.9:0;c.rotation.y=rnd()*6;g.add(c)}
       continue}
-    if(nw>=1&&nw<=2&&r>=.2&&r<.24&&M('anubis')){const wi=walls.findIndex(Boolean);const d=nb[wi];const gd=makeAnubis(M('anubis'),stoneMap,stoneNormal);const px=cx+d[0]*(CELL/2-.5),pz=cz+d[1]*(CELL/2-.5);gd.position.set(px,0,pz);gd.rotation.y=Math.atan2(-d[0],-d[1]);g.add(gd);maze.obstacles.push({x:px,z:pz,r:.55});maze.statues=(maze.statues||[]).concat([{x:px,z:pz}]);count.statue++;continue}
+    if(nw>=1&&nw<=2&&r>=.2&&r<.24&&M('anubis')){const wi=walls.findIndex(Boolean);const d=nb[wi];const gd=makeAnubis(M('anubis'),stoneMap,stoneNormal);
+      // gold eyes that glow only while the statue is watching the player
+      const eyes=new THREE.Group();const eyeM=new THREE.MeshBasicMaterial({color:0xffc23a,fog:false});
+      for(const s of[-1,1]){const e=new THREE.Mesh(new THREE.SphereGeometry(.02,8,6),eyeM);e.position.set(s*.06,2.02,.16);eyes.add(e)}
+      eyes.visible=false;gd.add(eyes);
+      const px=cx+d[0]*(CELL/2-.5),pz=cz+d[1]*(CELL/2-.5);gd.position.set(px,0,pz);const yaw0=Math.atan2(-d[0],-d[1]);gd.rotation.y=yaw0;g.add(gd);
+      const ob={x:px,z:pz,r:.55};maze.obstacles.push(ob);
+      maze.statues=(maze.statues||[]).concat([{x:px,z:pz,obj:gd,baseYaw:yaw0,obstacle:ob,eyes}]);count.statue++;continue}
     if(nw>=1&&nw<=2&&r>=.2&&r<.24){const wi=walls.findIndex(Boolean);const d=nb[wi];const st=new THREE.Group();
       const ped=new THREE.Mesh(new THREE.BoxGeometry(.95,.38,.82),dark);ped.position.y=.19;st.add(ped);
       // Use actual detailed statue GLBs instead of the old box-built placeholder figure.

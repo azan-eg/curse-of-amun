@@ -3,13 +3,8 @@ import * as THREE from 'three';
 import {CELL,blocked} from './player.js';
 import {place} from './models.js';
 const PATROL=1.6,INVEST=2.4,CHASE=4.2,SEARCH=2.0;
-// line of sight on the grid: DDA between two world points, walls block
-export function lineOfSight(maze,x0,z0,x1,z1){
-  const {grid,size}=maze;const dx=x1-x0,dz=z1-z0;const d=Math.hypot(dx,dz);const steps=Math.ceil(d/(CELL/4));
-  for(let i=1;i<steps;i++){const x=x0+dx*i/steps,z=z0+dz*i/steps;const cx=Math.floor(x/CELL),cz=Math.floor(z/CELL);
-    if(cx<0||cz<0||cx>=size||cz>=size||grid[cz*size+cx])return false}
-  return true;
-}
+import {lineOfSight} from './los.js';
+export {lineOfSight};
 // BFS path between cells -> list of world waypoints (cell centers)
 function findPath(maze,from,to){
   const {grid,size}=maze;const s=from[1]*size+from[0],e=to[1]*size+to[0];
