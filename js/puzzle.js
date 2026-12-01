@@ -42,7 +42,7 @@ export class Puzzle{
     this.slab=new THREE.Mesh(new THREE.BoxGeometry(dx?.12:1.2,1.95,dx?1.2:.12),slabM);
     this.slab.position.set(wx-dx*.3,1.0,wz-dz*.3);g.add(this.slab);
     this.lootVisible=false;for(const l of this.loot)l.visible=false;
-    this.slabOpen=0;
+    this.slabY=1.0;this.slabOpen=0;
     // interact anchors
     this.anchors=this.buttons.map(b=>({x:b.position.x-dx*.3,z:b.position.z-dz*.3,sym:b.userData.sym,puzzle:true}));
   }

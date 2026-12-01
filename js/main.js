@@ -18,6 +18,7 @@ import {HorrorEvents} from './events.js';
 import {Watchers} from './watchers.js';
 import {Stalker} from './stalker.js';
 import {Explore,NOTES_AR,NOTES_EN} from './explore.js';
+import {saveGame,loadSave,clearSave,restoreExplore,exploreStats} from './save.js';
 import {place} from './models.js';
 const $=id=>document.getElementById(id);
 const qs=new URLSearchParams(location.search);
@@ -77,20 +78,29 @@ let fuel=100,fuelWarned=false,inv=new Inventory(),discs=null,shakeT=0,rumbleShow
 let horror=null,fullTime=300,flickT=0,flickDur=1,flickDepth=0;
 let watchers=null;
 let stalker=null;
-let explore=null,noteOpen=false;
+let explore=null,noteOpen=false,saveT=0;
 const sound=new Sound();let stepAcc=0,prevMummyState='',lastPX=0,lastPZ=0;
 const bestKey=()=>'coa_best_'+size;
 const fmtT=t=>`${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,'0')}`;
 function winExit(){state='win';controls.enabled=false;if(document.pointerLockElement)document.exitPointerLock();$('btnAct').classList.add('hidden');
   const best=+(localStorage.getItem(bestKey())||0);let bestTxt='';
   if(!best||tPlay<best){localStorage.setItem(bestKey(),Math.floor(tPlay));bestTxt=' ('+STR[lang].best+'!)'}else bestTxt=' | '+STR[lang].best+': '+fmtT(best);
-  $('wTime').textContent=`${STR[lang].time}: ${fmtT(tPlay)}${bestTxt} | ${STR[lang].loot}: ${coins}`;show('win')}
+  $('wTime').textContent=`${STR[lang].time}: ${fmtT(tPlay)}${bestTxt} | ${STR[lang].loot}: ${coins}`;
+  // stage 7: exploration score on the win screen, best kept per maze size
+  const es=exploreStats({maze,seen,explore,puzzle,discs});
+  const eKey='coa_explore_'+size,prevEx=+(localStorage.getItem(eKey)||0);let bestEx='';
+  if(es.pct>prevEx){localStorage.setItem(eKey,es.pct);bestEx=' ('+STR[lang].best+'!)'}else if(prevEx)bestEx=' | '+STR[lang].best+': '+prevEx+'%';
+  $('wExplore').textContent=`${STR[lang].exScore}: ${es.pct}%${bestEx} | ${STR[lang].exMap} ${es.mapPct}% · ${STR[lang].exNotes} ${es.notes}/${es.notesTotal} · ${STR[lang].exCoffins} ${es.coffins}/${es.coffinsTotal} · ${STR[lang].exSecrets} ${es.secrets}/${es.secretsTotal}`;
+  clearSave(localStorage);show('win')}
 function lose(reason){if(state!=='play')return;state='lose';controls.enabled=false;if(document.pointerLockElement)document.exitPointerLock();$('btnAct').classList.add('hidden');
   $('lTitle').textContent=STR[lang].loseTitle;$('lSub').textContent=STR[lang][reason];show('lose')}
 function showToast(txt){const t=$('toast');t.textContent=txt;t.classList.remove('hidden');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.add('hidden'),2200)}
 function updateStats(){$('stHearts').textContent='♥'.repeat(hearts)+'♡'.repeat(Math.max(0,3-hearts));$('stTime').textContent=fmtT(Math.max(0,timeLeft));$('stCoins').textContent='◈ '+coins;$('stKey').textContent=haveKey?'⚿':'';
   $('stTime').style.color=timeLeft<30?'#e0483a':'';$('stFuel').firstElementChild.style.width=Math.max(0,fuel)+'%'}
-const show=id=>{for(const s of ['menu','loading','pause','win','lose'])$('screen-'+s).classList.toggle('hidden',s!==id)};
+// stage 7: autosave snapshot of the live run + continue buttons on menu/lose screens
+const gameState=()=>({seed,size,tPlay,player,hearts,timeLeft,coins,haveKey,fuel,items,explore,puzzle,discs,inv,seen});
+function refreshCont(){const d=loadSave(localStorage);$('mCont').classList.toggle('hidden',!d);$('lCont').classList.toggle('hidden',!d)}
+const show=id=>{for(const s of ['menu','loading','pause','win','lose'])$('screen-'+s).classList.toggle('hidden',s!==id);if(id==='menu'||id==='lose')refreshCont()};
 function applyEvent(e){
   if(e.type==='whisper')sound.play('whisper'+e.variant,e.vol,e.rate,e.pan);
   else if(e.type==='stone'){sound.play('stone',e.vol,e.rate);shakeT=Math.max(shakeT,e.shake);flickT=Math.max(flickT,e.flicker);flickDur=Math.max(.2,e.flicker);flickDepth=Math.max(flickDepth,.4)}
@@ -101,11 +111,12 @@ function applyLang(){const s=STR[lang];document.documentElement.lang=lang;docume
   $('tag').textContent=s.tag;$('mStart').textContent=s.start;$('mControls').textContent=s.controls;$('mLang').textContent=s.lang;$('ctrlText').textContent=s.ctrlText;$('mBack').textContent=s.back;
   $('loadText').textContent=s.loading;$('pTitle').textContent=s.pause;$('pResume').textContent=s.resume;$('pNew').textContent=s.restart;$('pLang').textContent=s.lang;$('pMenu').textContent=s.menu;
   $('lTitle').textContent=s.loseTitle;$('lRetry').textContent=s.retry;$('lMenu').textContent=s.menu;
-  $('bagTitle').textContent=s.bag;$('bagClose').textContent=s.close;
+  $('bagTitle').textContent=s.bag;$('bagClose').textContent=s.close;$('mCont').textContent=s.cont;$('lCont').textContent=s.cont;
   $('wTitle').textContent=s.found;$('wSub').textContent=s.foundSub;$('wAgain').textContent=s.again;$('wMenu').textContent=s.menu;$('hint').textContent=s.hint;$('btnRun').textContent=s.run;$('btnTorch').textContent=s.torch;
   $('logoAr').textContent=s.ar;if(typeof applyQuality==='function'&&typeof hand!=='undefined')applyQuality();if(typeof applySettings==='function')applySettings()}
 function toggleLang(){lang=lang==='ar'?'en':'ar';localStorage.setItem('coa_lang',lang);applyLang()}
-async function newGame(){
+async function newGame(restore){
+  if(restore){seed=restore.seed;size=restore.size}else clearSave(localStorage);
   state='loading';show('loading');$('hud').classList.add('hidden');controls.enabled=false;
   await new Promise(r=>setTimeout(r,30));
   if(world)world.dispose();
@@ -158,11 +169,24 @@ async function newGame(){
   updateStats();$('hint').textContent=STR[lang].objKey;
   // face the longest open direction at the start
   const dirs=[[0,-1,0],[1,0,-Math.PI/2],[0,1,Math.PI],[-1,0,Math.PI/2]];let best=-1;for(const [dx,dz,yaw] of dirs){let n=0,x=maze.start[0],z=maze.start[1];while(!maze.grid[(z+dz)*maze.size+(x+dx)]&&n<40){x+=dx;z+=dz;n++}if(n>best){best=n;player.yaw=yaw}}
-  tPlay=0;lastCan=false;seen.clear();mapT=0;revealMap();drawMap();state='play';show(null);$('hud').classList.remove('hidden');controls.enabled=true;
+  tPlay=0;lastCan=false;seen.clear();mapT=0;
+  // stage 7: re-apply a checkpoint onto the freshly built world (same seed = same layout)
+  if(restore){
+    player.x=restore.px;player.z=restore.pz;player.yaw=restore.yaw;player.pitch=restore.pitch||0;
+    hearts=restore.hearts;timeLeft=restore.timeLeft;fullTime=Math.max(fullTime,timeLeft);coins=restore.coins;haveKey=restore.haveKey;fuel=restore.fuel;tPlay=restore.tPlay||0;
+    for(const i of restore.itemsTaken||[]){const o=items.list[i];if(o&&!o.taken){o.taken=true;items.group.remove(o.mesh);if(o.type==='key')items.group.remove(items.keyGlow)}}
+    restoreExplore(explore,restore);
+    if(restore.puzSolved&&puzzle&&!puzzle.solved){puzzle.solved=true;puzzle.slabOpen=1;puzzle.slab.position.y=puzzle.slabY-1.6;puzzle.lootVisible=true;const left=restore.puzLootLeft??3;puzzle.loot.forEach((l,i)=>l.visible=i<left)}
+    if(restore.discSolved&&discs&&!discs.solved){discs.solved=true;discs.slabOpen=1;discs.slab.position.y=1.0-1.9;discs.lootVisible=true;const left=restore.discLootLeft??3;discs.loot.forEach((l,i)=>l.visible=i<left)}
+    if(restore.inv){inv=new Inventory();inv.entries=restore.inv.entries||[];inv.counts=restore.inv.counts||{};inv.flags=restore.inv.flags||{}}
+    for(const i of restore.seen||[])seen.add(i);
+    $('hint').textContent=haveKey?STR[lang].objDoor:STR[lang].objKey;
+    updateStats()}
+  revealMap();drawMap();state='play';show(null);$('hud').classList.remove('hidden');controls.enabled=true;
   sound.init();sound.resume();sound.stopAll();sound.loop('wind',.22);sound.loop('wind2',.10);stepAcc=0;prevMummyState='';lastPX=player.x;lastPZ=player.z;
   // a click is needed for pointer lock; touch devices do not need it
 }
-function pause(){if(state==='play'){state='pause';controls.enabled=false;if(document.pointerLockElement)document.exitPointerLock();show('pause')}else if(state==='pause')resume()}
+function pause(){if(state==='play'){state='pause';controls.enabled=false;if(document.pointerLockElement)document.exitPointerLock();saveGame(localStorage,gameState());show('pause')}else if(state==='pause')resume()}
 function resume(){state='play';controls.enabled=true;show(null)}
 controls.onPause=pause;controls.onTorch=()=>{if(state==='play')hand.set(!hand.on)};
 let nearAct=null; // {kind:'door'} or {kind:'puz',sym}
@@ -189,17 +213,22 @@ $('pSize').onclick=()=>{sizeI=(sizeI+1)%3;localStorage.setItem('coa_size',sizeI)
 $('pResume').onclick=resume;$('pNew').onclick=()=>{seed=Math.floor(Math.random()*1e6)+1;newGame()};$('pMenu').onclick=()=>{state='menu';show('menu')};
 $('wAgain').onclick=()=>{seed=Math.floor(Math.random()*1e6)+1;newGame()};$('wMenu').onclick=()=>{state='menu';show('menu')};
 $('lRetry').onclick=()=>{newGame()};$('lMenu').onclick=()=>{state='menu';show('menu')};
+// stage 7: continue from the last checkpoint
+$('mCont').onclick=()=>{const d=loadSave(localStorage);if(d)newGame(d)};
+$('lCont').onclick=()=>{const d=loadSave(localStorage);if(d)newGame(d)};
+addEventListener('visibilitychange',()=>{if(document.hidden&&state==='play')saveGame(localStorage,gameState())});
 function openBag(){if(state!=='play')return;state='bag';controls.enabled=false;if(document.pointerLockElement)document.exitPointerLock();
   inv.render($('bagRows'),fmtT);if(!inv.entries.length)$('bagRows').textContent=STR[lang].bagEmpty;$('bagPanel').classList.remove('hidden')}
 function closeBag(){if(state!=='bag')return;state='play';controls.enabled=true;$('bagPanel').classList.add('hidden')}
 $('btnBag').onclick=openBag;$('bagClose').onclick=closeBag;
 addEventListener('keydown',e=>{if(e.key==='b'||e.key==='B'){if(state==='play')openBag();else if(state==='bag')closeBag()}});
-applyLang();
+applyLang();refreshCont();
 let last=performance.now(),acc=0,frames=0,fpsT=0,fps=60;
 function frame(now){
   const dt=Math.min(.1,(now-last)/1000);last=now;
   if(state==='play'&&player){
     player.update(dt,controls.sample());tPlay+=dt;
+    saveT+=dt;if(saveT>=8){saveT=0;saveGame(localStorage,gameState())}
     const bobA=Math.min(1,player.speed/3)*.035;
     camera.position.set(player.x,player.y+Math.abs(Math.sin(player.bob))*bobA-bobA*.5,player.z);
     if(shakeT>0){shakeT-=dt;camera.position.x+=(Math.random()-.5)*.06;camera.position.y+=(Math.random()-.5)*.05}
@@ -286,7 +315,7 @@ function frame(now){
 requestAnimationFrame(frame);
 $('noteClose').addEventListener('click',()=>{$('notePanel').classList.add('hidden');noteOpen=false});
 function applyWatcherEvent(e){if(e.type==='vanish'){sound.play('whisper'+(1+Math.floor(Math.random()*3)),.55);sound.play('stone',.3)}}
-window.__game={sound,get state(){return state},get horror(){return horror},get player(){return player},get maze(){return maze},get fps(){return fps},newGame,camera,renderer,scene,hand,controls,get world(){return world},get items(){return items},get traps(){return traps},get puzzle(){return puzzle},get discs(){return discs},get mummy(){return mummy},get watchers(){return watchers},get stalker(){return stalker},get explore(){return explore},get nearAct(){return nearAct},get hearts(){return hearts},get coins(){return coins},get haveKey(){return haveKey},get timeLeft(){return timeLeft},get fuel(){return fuel},get inv(){return inv},lose,winExit,debug:{setHearts(v){hearts=v;updateStats()},setFuel(v){fuel=v},forceEvent(t){if(!horror)return null;const e=horror.force(t);applyEvent(e);return e},forceVanish(){if(!watchers)return null;const e=watchers.forceVanish(player.x,player.z);if(e)applyWatcherEvent(e);return e}}};
+window.__game={sound,get state(){return state},get horror(){return horror},get player(){return player},get maze(){return maze},get fps(){return fps},newGame,camera,renderer,scene,hand,controls,get world(){return world},get items(){return items},get traps(){return traps},get puzzle(){return puzzle},get discs(){return discs},get mummy(){return mummy},get watchers(){return watchers},get stalker(){return stalker},get explore(){return explore},get nearAct(){return nearAct},get hearts(){return hearts},get coins(){return coins},get haveKey(){return haveKey},get timeLeft(){return timeLeft},get fuel(){return fuel},get inv(){return inv},lose,winExit,debug:{setHearts(v){hearts=v;updateStats()},setFuel(v){fuel=v},saveNow(){return saveGame(localStorage,gameState())},exploreStats(){return exploreStats({maze,seen,explore,puzzle,discs})},forceEvent(t){if(!horror)return null;const e=horror.force(t);applyEvent(e);return e},forceVanish(){if(!watchers)return null;const e=watchers.forceVanish(player.x,player.z);if(e)applyWatcherEvent(e);return e}}};
 // ---- test hooks (only active with query params) ----
 if(qs.get('shot')){(async()=>{seed=+qs.get('seed')||5;await newGame();const n=+qs.get('shot');const path=solve(maze);
   const idx=n===1?0:n===2?Math.floor(path.length*.4):Math.floor(path.length*.92);const c=path[idx],nx=path[Math.min(idx+1,path.length-1)];
