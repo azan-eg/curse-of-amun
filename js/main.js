@@ -16,12 +16,20 @@ import {Mummy} from './mummy.js';
 const $=id=>document.getElementById(id);
 const qs=new URLSearchParams(location.search);
 let lang=localStorage.getItem('coa_lang')||'ar';
-const renderer=new THREE.WebGLRenderer({canvas:$('game'),antialias:false,powerPreference:'high-performance'});
-renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.85;
-const PRESETS={low:{pr:.75,dust:90,fx:false,shadow:false,models:'lod'},med:{pr:1,dust:180,fx:true,shadow:false},high:{pr:1.5,dust:260,fx:true,shadow:true}};
-let quality=qs.get('q')||localStorage.getItem('coa_q')||'med';let pixelRatio=Math.min(devicePixelRatio||1,PRESETS[quality].pr);if(qs.get('pr'))pixelRatio=+qs.get('pr');
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x0b0603);scene.fog=new THREE.FogExp2(0x0e0a08,.085);
-scene.add(new THREE.AmbientLight(0x5a524a,.55));
+const PRESETS={low:{pr:.8,dust:70,fx:false,shadow:false},med:{pr:1,dust:150,fx:true,shadow:false},high:{pr:1.35,dust:230,fx:true,shadow:true}};
+let quality=qs.get('q')||localStorage.getItem('coa_q')||'med';
+// AA stays off on Low to protect fps on mid phones (parent directive).
+const renderer=new THREE.WebGLRenderer({canvas:$('game'),antialias:quality!=='low',alpha:false,powerPreference:'high-performance'});
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.02;
+renderer.setClearColor(0x080604,1);let pixelRatio=Math.min(devicePixelRatio||1,PRESETS[quality].pr);if(qs.get('pr'))pixelRatio=+qs.get('pr');
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x080604);
+scene.fog=new THREE.FogExp2(0x100b08,.062);
+// Warm bounce light and a faint cool fill keep dark stone readable without flattening the torch-lit mood.
+scene.add(new THREE.HemisphereLight(0xb9a58a,0x21170f,.62));
+scene.add(new THREE.AmbientLight(0x665548,.22));
 function models0(){return window.__models||null}
 const camera=new THREE.PerspectiveCamera(70,1,.05,60);camera.rotation.order='YXZ';scene.add(camera);
 function resize(){const w=innerWidth,h=innerHeight;renderer.setPixelRatio(pixelRatio);renderer.setSize(w,h,false);camera.aspect=w/h;
@@ -32,7 +40,15 @@ const nearL=new THREE.PointLight(0xff9a48,14,9,1.6);scene.add(nearL);
 const bats=new Bats(scene,6),drips=new Drips(scene,6);
 const hand=makeHand(camera),dust=makeDust(scene);
 function applyQuality(){const q=PRESETS[quality];pixelRatio=Math.min(devicePixelRatio||1,q.pr);dust.pts.geometry.setDrawRange(0,q.dust);if(world&&world.props){for(const o of [...world.props.vis.webs,...world.props.vis.shafts])o.visible=q.fx}hand.sparks.visible=hand.on&&q.fx;setShadows(q.shadow);bats.setVisible(q.fx);drips.setVisible(q.fx);resize();$('mQual').textContent=$('pQual').textContent=STR[lang].quality+': '+STR[lang]['q_'+quality]}
-function setShadows(on){if(renderer.shadowMap.enabled===on&&hand.light.castShadow===on)return;renderer.shadowMap.enabled=on;renderer.shadowMap.type=THREE.PCFShadowMap;hand.light.castShadow=on;hand.light.shadow.mapSize.set(512,512);hand.light.shadow.camera.near=.1;hand.light.shadow.camera.far=14;hand.light.shadow.bias=-.002;scene.traverse(o=>{if(o.material){(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.needsUpdate=true)}})}
+function setShadows(on){
+  renderer.shadowMap.enabled=on;
+  renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  hand.light.castShadow=on;
+  hand.light.shadow.mapSize.set(on?768:256,on?768:256);
+  hand.light.shadow.camera.near=.1;
+  hand.light.shadow.camera.far=12;
+  hand.light.shadow.bias=-.00035;
+  hand.light.shadow.normalBias=.025;scene.traverse(o=>{if(o.material){(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.needsUpdate=true)}})}
 function cycleQuality(){quality=quality==='low'?'med':quality==='med'?'high':'low';localStorage.setItem('coa_q',quality);applyQuality()}
 const ui={stick:$('stick'),knob:$('knob'),look:$('look'),zone:$('moveZone'),run:$('btnRun'),torch:$('btnTorch'),pause:$('btnPause'),act:$('btnAct')};
 const controls=new Controls($('game'),ui);
@@ -51,7 +67,7 @@ function drawMap(){if(!maze||!player)return;const s=maze.size,k=mapC.width/s;mct
   mctx.strokeStyle='#fff3d0';mctx.beginPath();mctx.moveTo(px,pz);mctx.lineTo(px-Math.sin(player.yaw)*6,pz-Math.cos(player.yaw)*6);mctx.stroke()}
 let models,maze,world,player,state='menu',seed=+(qs.get('seed'))||Math.floor(Math.random()*1e6)+1,tPlay=0,size=+(qs.get('n'))||9,lastCan=false;
 let items,traps,puzzle,hearts=3,timeLeft=300,coins=0,haveKey=false,invT=0,doorAnim=-1,doorBaseY=0,doorObst=null,flashT=0,toastTimer=null;
-let fuel=100,fuelWarned=false,inv=new Inventory(),discs=null,shakeT=0,rumbleShown=false,mummy=null;
+let fuel=100,fuelWarned=false,inv=new Inventory(),discs=null,shakeT=0,rumbleShown=false,mummy=null,anubisHitT=0;
 const bestKey=()=>'coa_best_'+size;
 const fmtT=t=>`${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,'0')}`;
 function winExit(){state='win';controls.enabled=false;if(document.pointerLockElement)document.exitPointerLock();$('btnAct').classList.add('hidden');
@@ -84,7 +100,7 @@ async function newGame(){
   const pcs=pickPuzzleCells(maze,prnd,2);
   puzzle=pcs[0]?new Puzzle(scene,maze,[pcs[0][0],pcs[0][1]],pcs[0][2],prnd):null;
   discs=pcs[1]?new DiscPuzzle(scene,maze,[pcs[1][0],pcs[1][1]],pcs[1][2],prnd):null;
-  shakeT=0;rumbleShown=false;
+  shakeT=0;rumbleShown=false;anubisHitT=0;
   if(mummy)mummy.dispose();mummy=new Mummy(scene,maze,models['anubis'],seed,items.keyCell);
   maze.obstacles=maze.obstacles||[];maze.obstacles.push({x:items.keyCell[0]*CELL+CELL/2,z:items.keyCell[1]*CELL+CELL/2,r:.32});
   doorObst={x:world.door.x,z:world.door.z,r:.5};maze.obstacles.push(doorObst);doorBaseY=world.door.slab.position.y;doorAnim=-1;
@@ -147,7 +163,19 @@ function frame(now){
     if(puzzle){puzzle.update(dt);const loot=puzzle.takeLoot(player.x,player.z);if(loot.length){coins+=loot.length*3;showToast(STR[lang].toastGem);inv.add('gems',STR[lang].itGems,STR[lang].srcSecret,tPlay);updateStats()}}
     if(discs){discs.update(dt);const loot=discs.takeLoot(player.x,player.z);if(loot.length){coins+=loot.length*3;showToast(STR[lang].toastGem);inv.add('gems',STR[lang].itGems,STR[lang].srcSecret,tPlay);updateStats()}}
     if(traps&&traps.shake){shakeT=Math.max(shakeT,.18);if(!rumbleShown){rumbleShown=true;showToast(STR[lang].rumble)}}
-    if(mummy){const sp=player.speed;const noiseR=sp<.5?1.5:sp<3.6?4:9;mummy.update(dt,player.x,player.z,noiseR,hand.on)}
+    if(mummy){
+      const sp=player.speed,noiseR=sp<.5?1.5:sp<3.6?4:9;
+      mummy.update(dt,player.x,player.z,noiseR,hand.on);
+      anubisHitT=Math.max(0,anubisHitT-dt);
+      const md=Math.hypot(player.x-mummy.x,player.z-mummy.z);
+      // The Guardian only lands a hit at close range during a committed chase.
+      if(mummy.state==='chase'&&md<1.12&&anubisHitT<=0&&invT<=0){
+        anubisHitT=1.65;invT=1.15;hearts=Math.max(0,hearts-1);
+        flashT=.72;shakeT=.42;updateStats();
+        showToast(lang==='ar'?'أمسك بك حارس آمون!':'The Guardian of Amun caught you!');
+        if(hearts<=0)lose('dead');
+      }
+    }
     if(doorAnim>=0&&doorAnim<1){doorAnim=Math.min(1,doorAnim+dt/1.4);world.door.slab.position.y=doorBaseY-doorAnim*2.6;if(doorAnim>=1)winExit()}
     // nearest interactable: exit door or a puzzle stone
     nearAct=null;const [ex,ez]=maze.exit;const dDoor=Math.hypot(player.x-(ex+.5)*CELL,player.z-(ez+.5)*CELL);
@@ -159,7 +187,7 @@ function frame(now){
     $('hint').textContent=nearAct?(nearAct.kind==='door'?STR[lang].promptDoor:STR[lang].promptPuz):(haveKey?STR[lang].objDoor:STR[lang].objKey);
   }
   // adaptive resolution: drop pixel ratio if fps stays low
-  frames++;fpsT+=dt;if(fpsT>=1){fps=frames/fpsT;frames=0;fpsT=0;if(state==='play'){if(fps<28&&pixelRatio>.75){pixelRatio=Math.max(.75,pixelRatio-.25);resize()}}}
+  frames++;fpsT+=dt;if(fpsT>=1){fps=frames/fpsT;frames=0;fpsT=0;if(state==='play'){if(fps<27&&pixelRatio>.8){pixelRatio=Math.max(.8,pixelRatio-.15);resize()}else if(fps>53&&pixelRatio<Math.min(devicePixelRatio||1,PRESETS[quality].pr)){pixelRatio=Math.min(devicePixelRatio||1,PRESETS[quality].pr,pixelRatio+.05);resize()}}}
   renderer.render(scene,camera);requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
