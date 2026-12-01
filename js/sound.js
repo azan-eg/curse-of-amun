@@ -12,9 +12,11 @@ export class Sound{
     try{const r=await fetch('assets/sounds/'+FILES[name]+'.mp3');if(!r.ok)throw 0;
       this.buffers[name]=await this.ctx.decodeAudioData(await r.arrayBuffer())}catch(e){this.buffers[name]=null}
     return this.buffers[name]}
-  async play(name,vol=1,rate=1){if(!this.ctx)return;const b=await this.load(name);if(!b)return;
+  async play(name,vol=1,rate=1,pan=0){if(!this.ctx)return;const b=await this.load(name);if(!b)return;
     const s=this.ctx.createBufferSource();s.buffer=b;s.playbackRate.value=rate;
-    const g=this.ctx.createGain();g.gain.value=vol;s.connect(g);g.connect(this.master);s.start()}
+    const g=this.ctx.createGain();g.gain.value=vol;s.connect(g);
+    if(pan&&this.ctx.createStereoPanner){const p=this.ctx.createStereoPanner();p.pan.value=pan;g.connect(p);p.connect(this.master)}
+    else g.connect(this.master);s.start()}
   async loop(name,vol=.3){if(!this.ctx||this.loops[name])return;const b=await this.load(name);if(!b)return;
     const s=this.ctx.createBufferSource();s.buffer=b;s.loop=true;
     const g=this.ctx.createGain();g.gain.value=vol;s.connect(g);g.connect(this.master);s.start();

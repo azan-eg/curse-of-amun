@@ -14,6 +14,7 @@ import {Puzzle,DiscPuzzle,pickPuzzleCells} from './puzzle.js';
 import {Inventory} from './inventory.js';
 import {Mummy} from './mummy.js';
 import {Sound} from './sound.js';
+import {HorrorEvents} from './events.js';
 const $=id=>document.getElementById(id);
 const qs=new URLSearchParams(location.search);
 let lang=localStorage.getItem('coa_lang')||'ar';
@@ -69,6 +70,7 @@ function drawMap(){if(!maze||!player)return;const s=maze.size,k=mapC.width/s;mct
 let models,maze,world,player,state='menu',seed=+(qs.get('seed'))||Math.floor(Math.random()*1e6)+1,tPlay=0,size=+(qs.get('n'))||9,lastCan=false;
 let items,traps,puzzle,hearts=3,timeLeft=300,coins=0,haveKey=false,invT=0,doorAnim=-1,doorBaseY=0,doorObst=null,flashT=0,toastTimer=null;
 let fuel=100,fuelWarned=false,inv=new Inventory(),discs=null,shakeT=0,rumbleShown=false,mummy=null,anubisHitT=0;
+let horror=null,fullTime=300,flickT=0,flickDur=1,flickDepth=0;
 const sound=new Sound();let stepAcc=0,prevMummyState='',lastPX=0,lastPZ=0;
 const bestKey=()=>'coa_best_'+size;
 const fmtT=t=>`${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,'0')}`;
@@ -82,6 +84,12 @@ function showToast(txt){const t=$('toast');t.textContent=txt;t.classList.remove(
 function updateStats(){$('stHearts').textContent='♥'.repeat(hearts)+'♡'.repeat(Math.max(0,3-hearts));$('stTime').textContent=fmtT(Math.max(0,timeLeft));$('stCoins').textContent='◈ '+coins;$('stKey').textContent=haveKey?'⚿':'';
   $('stTime').style.color=timeLeft<30?'#e0483a':'';$('stFuel').firstElementChild.style.width=Math.max(0,fuel)+'%'}
 const show=id=>{for(const s of ['menu','loading','pause','win','lose'])$('screen-'+s).classList.toggle('hidden',s!==id)};
+function applyEvent(e){
+  if(e.type==='whisper')sound.play('whisper'+e.variant,e.vol,e.rate,e.pan);
+  else if(e.type==='stone'){sound.play('stone',e.vol,e.rate);shakeT=Math.max(shakeT,e.shake);flickT=Math.max(flickT,e.flicker);flickDur=Math.max(.2,e.flicker);flickDepth=Math.max(flickDepth,.4)}
+  else if(e.type==='door'){sound.play('door',e.vol,e.rate);shakeT=Math.max(shakeT,e.shake)}
+  else if(e.type==='flicker'){flickT=e.dur;flickDur=e.dur;flickDepth=e.depth}
+}
 function applyLang(){const s=STR[lang];document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';
   $('tag').textContent=s.tag;$('mStart').textContent=s.start;$('mControls').textContent=s.controls;$('mLang').textContent=s.lang;$('ctrlText').textContent=s.ctrlText;$('mBack').textContent=s.back;
   $('loadText').textContent=s.loading;$('pTitle').textContent=s.pause;$('pResume').textContent=s.resume;$('pNew').textContent=s.restart;$('pLang').textContent=s.lang;$('pMenu').textContent=s.menu;
@@ -106,7 +114,8 @@ async function newGame(){
   if(mummy)mummy.dispose();mummy=new Mummy(scene,maze,models['anubis'],seed,items.keyCell);
   maze.obstacles=maze.obstacles||[];maze.obstacles.push({x:items.keyCell[0]*CELL+CELL/2,z:items.keyCell[1]*CELL+CELL/2,r:.32});
   doorObst={x:world.door.x,z:world.door.z,r:.5};maze.obstacles.push(doorObst);doorBaseY=world.door.slab.position.y;doorAnim=-1;
-  hearts=3;timeLeft=180+size*14;coins=0;haveKey=false;invT=0;flashT=0;fuel=100;fuelWarned=false;inv=new Inventory();
+  hearts=3;timeLeft=180+size*14;fullTime=timeLeft;coins=0;haveKey=false;invT=0;flashT=0;fuel=100;fuelWarned=false;inv=new Inventory();
+  horror=new HorrorEvents(seed);flickT=0;flickDur=1;flickDepth=0;
   items.canTake=t=>t!=='heal'||hearts<3;
   updateStats();$('hint').textContent=STR[lang].objKey;
   // face the longest open direction at the start
@@ -182,6 +191,12 @@ function frame(now){
         if(hearts<=0){sound.play('roar2',.9);lose('dead')}
       }
     }
+    // stage 3c: dynamic horror events — whispers, falling stones, distant door slams, torch flicker
+    if(horror){
+      const evs=horror.update(dt,{haveKey,timeLeft,fullTime,chase:mummy&&mummy.state==='chase',mummyDist:mummy?Math.hypot(player.x-mummy.x,player.z-mummy.z):99});
+      for(const e of evs)applyEvent(e);
+      if(flickT>0){flickT-=dt;const m=1-flickDepth*Math.abs(Math.sin((1-flickT/flickDur)*Math.PI*3));hand.light.intensity*=m;hand.glow.intensity*=m;nearL.intensity*=m;if(flickT<=0)flickDepth=0}
+    }
     if(doorAnim>=0&&doorAnim<1){doorAnim=Math.min(1,doorAnim+dt/1.4);world.door.slab.position.y=doorBaseY-doorAnim*2.6;if(doorAnim>=1)winExit()}
     // nearest interactable: exit door or a puzzle stone
     nearAct=null;const [ex,ez]=maze.exit;const dDoor=Math.hypot(player.x-(ex+.5)*CELL,player.z-(ez+.5)*CELL);
@@ -197,7 +212,7 @@ function frame(now){
   renderer.render(scene,camera);requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__game={sound,get state(){return state},get player(){return player},get maze(){return maze},get fps(){return fps},newGame,camera,renderer,scene,hand,controls,get world(){return world},get items(){return items},get traps(){return traps},get puzzle(){return puzzle},get discs(){return discs},get mummy(){return mummy},get hearts(){return hearts},get coins(){return coins},get haveKey(){return haveKey},get timeLeft(){return timeLeft},get fuel(){return fuel},get inv(){return inv},lose,winExit,debug:{setHearts(v){hearts=v;updateStats()},setFuel(v){fuel=v}}};
+window.__game={sound,get state(){return state},get horror(){return horror},get player(){return player},get maze(){return maze},get fps(){return fps},newGame,camera,renderer,scene,hand,controls,get world(){return world},get items(){return items},get traps(){return traps},get puzzle(){return puzzle},get discs(){return discs},get mummy(){return mummy},get hearts(){return hearts},get coins(){return coins},get haveKey(){return haveKey},get timeLeft(){return timeLeft},get fuel(){return fuel},get inv(){return inv},lose,winExit,debug:{setHearts(v){hearts=v;updateStats()},setFuel(v){fuel=v},forceEvent(t){if(!horror)return null;const e=horror.force(t);applyEvent(e);return e}}};
 // ---- test hooks (only active with query params) ----
 if(qs.get('shot')){(async()=>{seed=+qs.get('seed')||5;await newGame();const n=+qs.get('shot');const path=solve(maze);
   const idx=n===1?0:n===2?Math.floor(path.length*.4):Math.floor(path.length*.92);const c=path[idx],nx=path[Math.min(idx+1,path.length-1)];
