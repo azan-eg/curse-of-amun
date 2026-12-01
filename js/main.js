@@ -13,6 +13,7 @@ import {Traps} from './traps.js';
 import {Puzzle,DiscPuzzle,pickPuzzleCells} from './puzzle.js';
 import {Inventory} from './inventory.js';
 import {Mummy} from './mummy.js';
+import {Sound} from './sound.js';
 const $=id=>document.getElementById(id);
 const qs=new URLSearchParams(location.search);
 let lang=localStorage.getItem('coa_lang')||'ar';
@@ -68,6 +69,7 @@ function drawMap(){if(!maze||!player)return;const s=maze.size,k=mapC.width/s;mct
 let models,maze,world,player,state='menu',seed=+(qs.get('seed'))||Math.floor(Math.random()*1e6)+1,tPlay=0,size=+(qs.get('n'))||9,lastCan=false;
 let items,traps,puzzle,hearts=3,timeLeft=300,coins=0,haveKey=false,invT=0,doorAnim=-1,doorBaseY=0,doorObst=null,flashT=0,toastTimer=null;
 let fuel=100,fuelWarned=false,inv=new Inventory(),discs=null,shakeT=0,rumbleShown=false,mummy=null,anubisHitT=0;
+const sound=new Sound();let stepAcc=0,prevMummyState='',lastPX=0,lastPZ=0;
 const bestKey=()=>'coa_best_'+size;
 const fmtT=t=>`${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,'0')}`;
 function winExit(){state='win';controls.enabled=false;if(document.pointerLockElement)document.exitPointerLock();$('btnAct').classList.add('hidden');
@@ -110,6 +112,7 @@ async function newGame(){
   // face the longest open direction at the start
   const dirs=[[0,-1,0],[1,0,-Math.PI/2],[0,1,Math.PI],[-1,0,Math.PI/2]];let best=-1;for(const [dx,dz,yaw] of dirs){let n=0,x=maze.start[0],z=maze.start[1];while(!maze.grid[(z+dz)*maze.size+(x+dx)]&&n<40){x+=dx;z+=dz;n++}if(n>best){best=n;player.yaw=yaw}}
   tPlay=0;lastCan=false;seen.clear();mapT=0;revealMap();drawMap();state='play';show(null);$('hud').classList.remove('hidden');controls.enabled=true;
+  sound.init();sound.resume();sound.stopAll();sound.loop('wind',.22);sound.loop('wind2',.10);stepAcc=0;prevMummyState='';lastPX=player.x;lastPZ=player.z;
   // a click is needed for pointer lock; touch devices do not need it
 }
 function pause(){if(state==='play'){state='pause';controls.enabled=false;if(document.pointerLockElement)document.exitPointerLock();show('pause')}else if(state==='pause')resume()}
@@ -118,7 +121,7 @@ controls.onPause=pause;controls.onTorch=()=>{if(state==='play')hand.set(!hand.on
 let nearAct=null; // {kind:'door'} or {kind:'puz',sym}
 controls.onInteract=()=>{if(state!=='play'||!player||!maze)return;
   if(!nearAct)return;
-  if(nearAct.kind==='door'){if(haveKey){doorAnim=0;const i=maze.obstacles.indexOf(doorObst);if(i>=0)maze.obstacles.splice(i,1)}else showToast(STR[lang].toastLocked)}
+  if(nearAct.kind==='door'){if(haveKey){doorAnim=0;sound.play('door',.7);const i=maze.obstacles.indexOf(doorObst);if(i>=0)maze.obstacles.splice(i,1)}else showToast(STR[lang].toastLocked)}
   else if(nearAct.kind==='puz'&&puzzle){const r=puzzle.press(nearAct.sym);
     if(r==='wrong')showToast(STR[lang].toastPuzWrong);else if(r==='solved')showToast(STR[lang].toastPuzSolved)}
   else if(nearAct.kind==='disc'&&discs){const r=discs.press(nearAct.disc);if(r==='solved')showToast(STR[lang].toastPuzSolved)}};
@@ -163,17 +166,20 @@ function frame(now){
     if(puzzle){puzzle.update(dt);const loot=puzzle.takeLoot(player.x,player.z);if(loot.length){coins+=loot.length*3;showToast(STR[lang].toastGem);inv.add('gems',STR[lang].itGems,STR[lang].srcSecret,tPlay);updateStats()}}
     if(discs){discs.update(dt);const loot=discs.takeLoot(player.x,player.z);if(loot.length){coins+=loot.length*3;showToast(STR[lang].toastGem);inv.add('gems',STR[lang].itGems,STR[lang].srcSecret,tPlay);updateStats()}}
     if(traps&&traps.shake){shakeT=Math.max(shakeT,.18);if(!rumbleShown){rumbleShown=true;showToast(STR[lang].rumble)}}
+    const pdx=player.x-lastPX,pdz=player.z-lastPZ,pd=Math.hypot(pdx,pdz);lastPX=player.x;lastPZ=player.z;
+    if(pd<2){stepAcc+=pd;const stride=player.speed>3.6?2.5:1.9;if(stepAcc>=stride){stepAcc=0;sound.play('steps',.45,.92+Math.random()*.16)}}
     if(mummy){
       const sp=player.speed,noiseR=sp<.5?1.5:sp<3.6?4:9;
+      if(mummy.state!==prevMummyState){if(mummy.state==='chase')sound.play('roar',.75);prevMummyState=mummy.state}
       mummy.update(dt,player.x,player.z,noiseR,hand.on);
       anubisHitT=Math.max(0,anubisHitT-dt);
       const md=Math.hypot(player.x-mummy.x,player.z-mummy.z);
       // The Guardian only lands a hit at close range during a committed chase.
       if(mummy.state==='chase'&&md<1.12&&anubisHitT<=0&&invT<=0){
-        anubisHitT=1.65;invT=1.15;hearts=Math.max(0,hearts-1);
+        anubisHitT=1.65;invT=1.15;hearts=Math.max(0,hearts-1);sound.play('growl',.9);
         flashT=.72;shakeT=.42;updateStats();
         showToast(lang==='ar'?'أمسك بك حارس آمون!':'The Guardian of Amun caught you!');
-        if(hearts<=0)lose('dead');
+        if(hearts<=0){sound.play('roar2',.9);lose('dead')}
       }
     }
     if(doorAnim>=0&&doorAnim<1){doorAnim=Math.min(1,doorAnim+dt/1.4);world.door.slab.position.y=doorBaseY-doorAnim*2.6;if(doorAnim>=1)winExit()}
@@ -191,7 +197,7 @@ function frame(now){
   renderer.render(scene,camera);requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__game={get state(){return state},get player(){return player},get maze(){return maze},get fps(){return fps},newGame,camera,renderer,scene,hand,controls,get world(){return world},get items(){return items},get traps(){return traps},get puzzle(){return puzzle},get discs(){return discs},get mummy(){return mummy},get hearts(){return hearts},get coins(){return coins},get haveKey(){return haveKey},get timeLeft(){return timeLeft},get fuel(){return fuel},get inv(){return inv},lose,winExit,debug:{setHearts(v){hearts=v;updateStats()},setFuel(v){fuel=v}}};
+window.__game={sound,get state(){return state},get player(){return player},get maze(){return maze},get fps(){return fps},newGame,camera,renderer,scene,hand,controls,get world(){return world},get items(){return items},get traps(){return traps},get puzzle(){return puzzle},get discs(){return discs},get mummy(){return mummy},get hearts(){return hearts},get coins(){return coins},get haveKey(){return haveKey},get timeLeft(){return timeLeft},get fuel(){return fuel},get inv(){return inv},lose,winExit,debug:{setHearts(v){hearts=v;updateStats()},setFuel(v){fuel=v}}};
 // ---- test hooks (only active with query params) ----
 if(qs.get('shot')){(async()=>{seed=+qs.get('seed')||5;await newGame();const n=+qs.get('shot');const path=solve(maze);
   const idx=n===1?0:n===2?Math.floor(path.length*.4):Math.floor(path.length*.92);const c=path[idx],nx=path[Math.min(idx+1,path.length-1)];
