@@ -16,6 +16,8 @@ import {Mummy} from './mummy.js';
 import {Sound} from './sound.js';
 import {HorrorEvents} from './events.js';
 import {Watchers} from './watchers.js';
+import {Stalker} from './stalker.js';
+import {place} from './models.js';
 const $=id=>document.getElementById(id);
 const qs=new URLSearchParams(location.search);
 let lang=localStorage.getItem('coa_lang')||'ar';
@@ -73,6 +75,7 @@ let items,traps,puzzle,hearts=3,timeLeft=300,coins=0,haveKey=false,invT=0,doorAn
 let fuel=100,fuelWarned=false,inv=new Inventory(),discs=null,shakeT=0,rumbleShown=false,mummy=null,anubisHitT=0;
 let horror=null,fullTime=300,flickT=0,flickDur=1,flickDepth=0;
 let watchers=null;
+let stalker=null;
 const sound=new Sound();let stepAcc=0,prevMummyState='',lastPX=0,lastPZ=0;
 const bestKey=()=>'coa_best_'+size;
 const fmtT=t=>`${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,'0')}`;
@@ -114,6 +117,19 @@ async function newGame(){
   discs=pcs[1]?new DiscPuzzle(scene,maze,[pcs[1][0],pcs[1][1]],pcs[1][2],prnd):null;
   shakeT=0;rumbleShown=false;anubisHitT=0;
   if(mummy)mummy.dispose();mummy=new Mummy(scene,maze,models['anubis'],seed,items.keyCell);
+  // stage 5b: the Wraith of the Deep - a light-shy stalker that drains the torch on touch
+  if(stalker)stalker.dispose();
+  let wraithObj=null;
+  if(models['anubis']){
+    wraithObj=place(models['anubis'],1.55/(models['anubis'].size.y||2));
+    wraithObj.traverse(o=>{if(o.isMesh){o.castShadow=false;const m=o.material.clone();m.transparent=true;m.opacity=.78;m.color=new THREE.Color(0x9fb2b8);m.emissive=new THREE.Color(0x0c161a);o.material=m}});
+  }else{
+    wraithObj=new THREE.Group();
+    const wm=new THREE.MeshStandardMaterial({color:0x9fb2b8,transparent:true,opacity:.6,emissive:0x0c161a});
+    const bd=new THREE.Mesh(new THREE.CylinderGeometry(.22,.3,1.15,12),wm);bd.position.y=.85;wraithObj.add(bd);
+    const hd=new THREE.Mesh(new THREE.SphereGeometry(.16,12,10),wm);hd.position.y=1.55;wraithObj.add(hd);
+  }
+  stalker=new Stalker(scene,maze,wraithObj,seed,items.keyCell);
   maze.obstacles=maze.obstacles||[];maze.obstacles.push({x:items.keyCell[0]*CELL+CELL/2,z:items.keyCell[1]*CELL+CELL/2,r:.32});
   doorObst={x:world.door.x,z:world.door.z,r:.5};maze.obstacles.push(doorObst);doorBaseY=world.door.slab.position.y;doorAnim=-1;
   hearts=3;timeLeft=180+size*14;fullTime=timeLeft;coins=0;haveKey=false;invT=0;flashT=0;fuel=100;fuelWarned=false;inv=new Inventory();
@@ -200,6 +216,15 @@ function frame(now){
       for(const e of evs)applyEvent(e);
       if(flickT>0){flickT-=dt;const m=1-flickDepth*Math.abs(Math.sin((1-flickT/flickDur)*Math.PI*3));hand.light.intensity*=m;hand.glow.intensity*=m;nearL.intensity*=m;if(flickT<=0)flickDepth=0}
     }
+    // stage 5b: the Wraith - freezes in torchlight; on touch it drains fuel and slips away
+    if(stalker){
+      const sev=stalker.update(dt,player.x,player.z,player.yaw,hand.on);
+      for(const e of sev)if(e.type==='strike'){
+        fuel=Math.max(0,fuel-35);flashT=.5;shakeT=.3;updateStats();
+        sound.play('growl',.5);sound.play('whisper'+(1+Math.floor(Math.random()*3)),.6);
+        showToast(lang==='ar'?'شبحٌ بارد امتصّ من ضوء مشعلك!':'A cold wraith drained your torch!');
+      }
+    }
     // stage 5: the Anubis watchers - statues turn to face you while unobserved; one slips away and trades places
     // (applyWatcherEvent lives below)
     if(watchers){
@@ -222,7 +247,7 @@ function frame(now){
 }
 requestAnimationFrame(frame);
 function applyWatcherEvent(e){if(e.type==='vanish'){sound.play('whisper'+(1+Math.floor(Math.random()*3)),.55);sound.play('stone',.3)}}
-window.__game={sound,get state(){return state},get horror(){return horror},get player(){return player},get maze(){return maze},get fps(){return fps},newGame,camera,renderer,scene,hand,controls,get world(){return world},get items(){return items},get traps(){return traps},get puzzle(){return puzzle},get discs(){return discs},get mummy(){return mummy},get watchers(){return watchers},get hearts(){return hearts},get coins(){return coins},get haveKey(){return haveKey},get timeLeft(){return timeLeft},get fuel(){return fuel},get inv(){return inv},lose,winExit,debug:{setHearts(v){hearts=v;updateStats()},setFuel(v){fuel=v},forceEvent(t){if(!horror)return null;const e=horror.force(t);applyEvent(e);return e},forceVanish(){if(!watchers)return null;const e=watchers.forceVanish(player.x,player.z);if(e)applyWatcherEvent(e);return e}}};
+window.__game={sound,get state(){return state},get horror(){return horror},get player(){return player},get maze(){return maze},get fps(){return fps},newGame,camera,renderer,scene,hand,controls,get world(){return world},get items(){return items},get traps(){return traps},get puzzle(){return puzzle},get discs(){return discs},get mummy(){return mummy},get watchers(){return watchers},get stalker(){return stalker},get hearts(){return hearts},get coins(){return coins},get haveKey(){return haveKey},get timeLeft(){return timeLeft},get fuel(){return fuel},get inv(){return inv},lose,winExit,debug:{setHearts(v){hearts=v;updateStats()},setFuel(v){fuel=v},forceEvent(t){if(!horror)return null;const e=horror.force(t);applyEvent(e);return e},forceVanish(){if(!watchers)return null;const e=watchers.forceVanish(player.x,player.z);if(e)applyWatcherEvent(e);return e}}};
 // ---- test hooks (only active with query params) ----
 if(qs.get('shot')){(async()=>{seed=+qs.get('seed')||5;await newGame();const n=+qs.get('shot');const path=solve(maze);
   const idx=n===1?0:n===2?Math.floor(path.length*.4):Math.floor(path.length*.92);const c=path[idx],nx=path[Math.min(idx+1,path.length-1)];

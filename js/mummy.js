@@ -3,19 +3,9 @@ import * as THREE from 'three';
 import {CELL,blocked} from './player.js';
 import {place} from './models.js';
 const PATROL=1.6,INVEST=2.4,CHASE=4.2,SEARCH=2.0;
-import {lineOfSight} from './los.js';
-export {lineOfSight};
-// BFS path between cells -> list of world waypoints (cell centers)
-function findPath(maze,from,to){
-  const {grid,size}=maze;const s=from[1]*size+from[0],e=to[1]*size+to[0];
-  if(grid[s]||grid[e])return null;
-  const prev=new Int32Array(size*size).fill(-2);prev[s]=-1;const q=[s];
-  for(let i=0;i<q.length;i++){const c=q[i];if(c===e)break;const x=c%size,z=(c-x)/size;
-    for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,nz=z+dz;if(nx<0||nz<0||nx>=size||nz>=size)continue;const k=nz*size+nx;if(grid[k]||prev[k]!==-2)continue;prev[k]=c;q.push(k)}}
-  if(prev[e]===-2)return null;
-  const cells=[];for(let c=e;c!==-1;c=prev[c])cells.push(c);cells.reverse();
-  return cells.map(c=>[(c%size+.5)*CELL,(Math.floor(c/size)+.5)*CELL]);
-}
+import {lineOfSight,findPath} from './los.js';
+export {lineOfSight,findPath};
+
 export class Mummy{
   constructor(scene,maze,model,seed,avoid){
     this.sc=scene;this.maze=maze;this.state='patrol';this.t=0;this.repath=0;this.path=null;this.wp=0;
