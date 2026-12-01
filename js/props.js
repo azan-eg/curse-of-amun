@@ -56,6 +56,7 @@ export function buildProps(maze,scene,stoneMap,stoneNormal,models={}){
       if(sm){const span=Math.max(sm.size.x,sm.size.z)||1;sar=place(sm,2.25/span)}else{sar=makeSarcophagus(stoneMap,stoneNormal);sar.scale.setScalar(.86)}
       const px=cx+d[0]*(CELL/2-.62),pz=cz+d[1]*(CELL/2-.62);sar.position.set(px,0,pz);sar.rotation.y=d[0]?Math.PI/2:0;g.add(sar);
       for(const k of[-.7,0,.7]){maze.obstacles.push({x:px+(d[0]?0:k),z:pz+(d[1]?k:0),r:.5})}count.sarc=(count.sarc||0)+1;
+      maze.coffins=(maze.coffins||[]).concat([{x:px,z:pz}]);
       if(M('coin-purse-spilled-gold')){const c=place(M('coin-purse-spilled-gold'),2.2);c.position.set(cx-d[0]*.2,0,cz-d[1]*.2);c.position.x+= d[1]?.9:0;c.position.z+= d[0]?.9:0;c.rotation.y=rnd()*6;g.add(c)}
       continue}
     if(nw>=1&&nw<=2&&r>=.2&&r<.24&&M('anubis')){const wi=walls.findIndex(Boolean);const d=nb[wi];const gd=makeAnubis(M('anubis'),stoneMap,stoneNormal);

@@ -17,6 +17,7 @@ import {Sound} from './sound.js';
 import {HorrorEvents} from './events.js';
 import {Watchers} from './watchers.js';
 import {Stalker} from './stalker.js';
+import {Explore,NOTES_AR,NOTES_EN} from './explore.js';
 import {place} from './models.js';
 const $=id=>document.getElementById(id);
 const qs=new URLSearchParams(location.search);
@@ -76,6 +77,7 @@ let fuel=100,fuelWarned=false,inv=new Inventory(),discs=null,shakeT=0,rumbleShow
 let horror=null,fullTime=300,flickT=0,flickDur=1,flickDepth=0;
 let watchers=null;
 let stalker=null;
+let explore=null,noteOpen=false;
 const sound=new Sound();let stepAcc=0,prevMummyState='',lastPX=0,lastPZ=0;
 const bestKey=()=>'coa_best_'+size;
 const fmtT=t=>`${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,'0')}`;
@@ -130,6 +132,23 @@ async function newGame(){
     const hd=new THREE.Mesh(new THREE.SphereGeometry(.16,12,10),wm);hd.position.y=1.55;wraithObj.add(hd);
   }
   stalker=new Stalker(scene,maze,wraithObj,seed,items.keyCell);
+  // stage 6a: exploration - openable coffins with loot, curse story notes
+  if(explore)explore=null;
+  {const exGroup=new THREE.Group();exGroup.name='explore';scene.add(exGroup);
+  const noteMat=new THREE.MeshStandardMaterial({color:0xe8d9ae,roughness:.8,emissive:0x2a1e08,side:THREE.DoubleSide});
+  const lootGold=new THREE.MeshStandardMaterial({color:0xe0b84f,metalness:.9,roughness:.25,emissive:0x241800});
+  const lootOilM=new THREE.MeshStandardMaterial({color:0xb0642a,roughness:.5,emissive:0x201004});
+  explore=new Explore(maze,seed,{
+    spawnNote(x,z,idx){const g=new THREE.Group();
+      const p=new THREE.Mesh(new THREE.PlaneGeometry(.34,.24),noteMat);g.add(p);
+      const gl=new THREE.Mesh(new THREE.PlaneGeometry(.5,.36),new THREE.MeshBasicMaterial({color:0xd8b25a,transparent:true,opacity:.18,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));gl.position.z=-.02;g.add(gl);
+      g.position.set(x,1.0,z);exGroup.add(g);return g},
+    spawnLoot(x,z,kind){const g=new THREE.Group();
+      if(kind==='coins'){for(let k=0;k<3;k++){const c=new THREE.Mesh(new THREE.CylinderGeometry(.13,.13,.03,12),lootGold);c.rotation.x=Math.PI/2;c.position.set((k-1)*.16,0,(k%2)*.12);g.add(c)}}
+      else{const b=new THREE.Mesh(new THREE.SphereGeometry(.15,12,10),lootOilM);b.scale.y=1.15;g.add(b);const n2=new THREE.Mesh(new THREE.CylinderGeometry(.05,.07,.13,10),lootOilM);n2.position.y=.2;g.add(n2)}
+      g.position.set(x,1.0,z);exGroup.add(g);return g},
+    removeMesh(m){exGroup.remove(m)},
+    coffinFx(c){sound.play('stone',.5)}})}
   maze.obstacles=maze.obstacles||[];maze.obstacles.push({x:items.keyCell[0]*CELL+CELL/2,z:items.keyCell[1]*CELL+CELL/2,r:.32});
   doorObst={x:world.door.x,z:world.door.z,r:.5};maze.obstacles.push(doorObst);doorBaseY=world.door.slab.position.y;doorAnim=-1;
   hearts=3;timeLeft=180+size*14;fullTime=timeLeft;coins=0;haveKey=false;invT=0;flashT=0;fuel=100;fuelWarned=false;inv=new Inventory();
@@ -152,7 +171,16 @@ controls.onInteract=()=>{if(state!=='play'||!player||!maze)return;
   if(nearAct.kind==='door'){if(haveKey){doorAnim=0;sound.play('door',.7);const i=maze.obstacles.indexOf(doorObst);if(i>=0)maze.obstacles.splice(i,1)}else showToast(STR[lang].toastLocked)}
   else if(nearAct.kind==='puz'&&puzzle){const r=puzzle.press(nearAct.sym);
     if(r==='wrong')showToast(STR[lang].toastPuzWrong);else if(r==='solved')showToast(STR[lang].toastPuzSolved)}
-  else if(nearAct.kind==='disc'&&discs){const r=discs.press(nearAct.disc);if(r==='solved')showToast(STR[lang].toastPuzSolved)}};
+  else if(nearAct.kind==='disc'&&discs){const r=discs.press(nearAct.disc);if(r==='solved')showToast(STR[lang].toastPuzSolved)}
+  else if(nearAct.kind==='coffin'&&explore){const r=explore.openCoffin(nearAct.c);
+    if(r){if(r.loot==='empty')showToast(STR[lang].toastCoffinEmpty);
+      else if(r.loot==='whisper'){sound.play('whisper'+(1+Math.floor(Math.random()*3)),.6);showToast(STR[lang].toastCoffinWhisper)}
+      else sound.play('door',.35)}}
+  else if(nearAct.kind==='note'&&explore){const idx=explore.takeNote(nearAct.n);
+    if(idx>=0){sound.play('whisper1',.3);$('noteTitle').textContent=STR[lang].noteTitle+' '+explore.notesFound+'/'+explore.notes.length;
+      $('noteText').textContent=(lang==='ar'?NOTES_AR:NOTES_EN)[idx];
+      $('noteClose').textContent=STR[lang].noteClose;
+      $('notePanel').classList.remove('hidden');noteOpen=true}}};
 $('mStart').onclick=()=>{seed=+(qs.get('seed'))||Math.floor(Math.random()*1e6)+1;newGame()};
 $('mControls').onclick=()=>{$('ctrlBox').classList.remove('hidden')};$('mBack').onclick=()=>{$('ctrlBox').classList.add('hidden')};
 $('mLang').onclick=toggleLang;$('mQual').onclick=cycleQuality;$('pQual').onclick=cycleQuality;$('pLang').onclick=toggleLang;
@@ -231,23 +259,34 @@ function frame(now){
       const wev=watchers.update(dt,player.x,player.z,player.yaw);
       for(const e of wev)applyWatcherEvent(e)
     }
+    // stage 6a: exploration pickups from coffins
+    if(explore){
+      for(const e of explore.update(dt,player.x,player.z)){
+        if(e.kind==='coins'){coins+=3;sound.play('steps',.3);showToast(STR[lang].toastCoffinCoins)}
+        else if(e.kind==='oil'){fuel=Math.min(100,fuel+25);sound.play('door',.2);showToast(STR[lang].toastCoffinOil)}
+        updateStats()}
+    }
     if(doorAnim>=0&&doorAnim<1){doorAnim=Math.min(1,doorAnim+dt/1.4);world.door.slab.position.y=doorBaseY-doorAnim*2.6;if(doorAnim>=1)winExit()}
     // nearest interactable: exit door or a puzzle stone
     nearAct=null;const [ex,ez]=maze.exit;const dDoor=Math.hypot(player.x-(ex+.5)*CELL,player.z-(ez+.5)*CELL);
     if(dDoor<1.9)nearAct={kind:'door'};
     if(!nearAct&&puzzle&&!puzzle.solved){let bd=1e9;for(const a of puzzle.anchors){const d=Math.hypot(player.x-a.x,player.z-a.z);if(d<1.4&&d<bd){bd=d;nearAct={kind:'puz',sym:a.sym}}}}
     if(!nearAct&&discs&&!discs.solved){let bd=1e9;for(const a of discs.anchors){const d=Math.hypot(player.x-a.x,player.z-a.z);if(d<1.4&&d<bd){bd=d;nearAct={kind:'disc',disc:a.disc}}}}
+    if(!nearAct&&explore){const c=explore.nearestCoffin(player.x,player.z);
+      if(c)nearAct={kind:'coffin',c};
+      else{const nt=explore.nearestNote(player.x,player.z);if(nt)nearAct={kind:'note',n:nt}}}
     const can=!!nearAct;
     if(can!==lastCan){lastCan=can;$('btnAct').classList.toggle('hidden',!can)}
-    $('hint').textContent=nearAct?(nearAct.kind==='door'?STR[lang].promptDoor:STR[lang].promptPuz):(haveKey?STR[lang].objDoor:STR[lang].objKey);
+    $('hint').textContent=nearAct?(nearAct.kind==='door'?STR[lang].promptDoor:nearAct.kind==='coffin'?STR[lang].promptCoffin:nearAct.kind==='note'?STR[lang].promptNote:STR[lang].promptPuz):(haveKey?STR[lang].objDoor:STR[lang].objKey);
   }
   // adaptive resolution: drop pixel ratio if fps stays low
   frames++;fpsT+=dt;if(fpsT>=1){fps=frames/fpsT;frames=0;fpsT=0;if(state==='play'){if(fps<27&&pixelRatio>.8){pixelRatio=Math.max(.8,pixelRatio-.15);resize()}else if(fps>53&&pixelRatio<Math.min(devicePixelRatio||1,PRESETS[quality].pr)){pixelRatio=Math.min(devicePixelRatio||1,PRESETS[quality].pr,pixelRatio+.05);resize()}}}
   renderer.render(scene,camera);requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+$('noteClose').addEventListener('click',()=>{$('notePanel').classList.add('hidden');noteOpen=false});
 function applyWatcherEvent(e){if(e.type==='vanish'){sound.play('whisper'+(1+Math.floor(Math.random()*3)),.55);sound.play('stone',.3)}}
-window.__game={sound,get state(){return state},get horror(){return horror},get player(){return player},get maze(){return maze},get fps(){return fps},newGame,camera,renderer,scene,hand,controls,get world(){return world},get items(){return items},get traps(){return traps},get puzzle(){return puzzle},get discs(){return discs},get mummy(){return mummy},get watchers(){return watchers},get stalker(){return stalker},get hearts(){return hearts},get coins(){return coins},get haveKey(){return haveKey},get timeLeft(){return timeLeft},get fuel(){return fuel},get inv(){return inv},lose,winExit,debug:{setHearts(v){hearts=v;updateStats()},setFuel(v){fuel=v},forceEvent(t){if(!horror)return null;const e=horror.force(t);applyEvent(e);return e},forceVanish(){if(!watchers)return null;const e=watchers.forceVanish(player.x,player.z);if(e)applyWatcherEvent(e);return e}}};
+window.__game={sound,get state(){return state},get horror(){return horror},get player(){return player},get maze(){return maze},get fps(){return fps},newGame,camera,renderer,scene,hand,controls,get world(){return world},get items(){return items},get traps(){return traps},get puzzle(){return puzzle},get discs(){return discs},get mummy(){return mummy},get watchers(){return watchers},get stalker(){return stalker},get explore(){return explore},get nearAct(){return nearAct},get hearts(){return hearts},get coins(){return coins},get haveKey(){return haveKey},get timeLeft(){return timeLeft},get fuel(){return fuel},get inv(){return inv},lose,winExit,debug:{setHearts(v){hearts=v;updateStats()},setFuel(v){fuel=v},forceEvent(t){if(!horror)return null;const e=horror.force(t);applyEvent(e);return e},forceVanish(){if(!watchers)return null;const e=watchers.forceVanish(player.x,player.z);if(e)applyWatcherEvent(e);return e}}};
 // ---- test hooks (only active with query params) ----
 if(qs.get('shot')){(async()=>{seed=+qs.get('seed')||5;await newGame();const n=+qs.get('shot');const path=solve(maze);
   const idx=n===1?0:n===2?Math.floor(path.length*.4):Math.floor(path.length*.92);const c=path[idx],nx=path[Math.min(idx+1,path.length-1)];
