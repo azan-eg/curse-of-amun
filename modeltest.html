@@ -1,0 +1,15 @@
+<!doctype html><meta charset=utf-8><body style="margin:0;background:#222"><canvas id=c></canvas>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from './vendor/loaders/GLTFLoader.js';import {KTX2Loader} from './vendor/loaders/KTX2Loader.js';import {MeshoptDecoder} from './vendor/libs/meshopt_decoder.module.js';
+const r=new THREE.WebGLRenderer({canvas:document.getElementById('c'),antialias:true});r.setSize(innerWidth,innerHeight);r.toneMapping=THREE.ACESFilmicToneMapping;
+const sc=new THREE.Scene();sc.background=new THREE.Color(0x201810);sc.add(new THREE.AmbientLight(0xffffff,1.2));const dl=new THREE.DirectionalLight(0xffddaa,3);dl.position.set(2,4,3);sc.add(dl);
+const ktx=new KTX2Loader().setTranscoderPath('vendor/libs/basis/').detectSupport(r);const gl=new GLTFLoader().setKTX2Loader(ktx).setMeshoptDecoder(MeshoptDecoder);
+const names=['carved-limestone-sarcophagus','stone-feline-guardian','standing-amphora','lying-amphora','half-buried-storage-jar','handheld-torch','wall-torch-bracket','coin-purse-spilled-gold','clay-oil-lamp','vault-pillar','stone-figure-red-bib'];
+const info=[];let x=0;
+for(const n of names){const g=await gl.loadAsync('models/'+n+'.glb');const b=new THREE.Box3().setFromObject(g.scene),s=b.getSize(new THREE.Vector3());info.push(n+' '+s.x.toFixed(2)+'x'+s.y.toFixed(2)+'x'+s.z.toFixed(2)+' ymin='+b.min.y.toFixed(2));
+ const k=1.6/Math.max(s.x,s.y,s.z);g.scene.scale.setScalar(k);g.scene.position.set(x,-b.min.y*k,0);x+=2;sc.add(g.scene)}
+const cam=new THREE.PerspectiveCamera(40,innerWidth/innerHeight,.1,100);cam.position.set(x/2-1,1.2,12);cam.lookAt(x/2-1,.8,0);r.render(sc,cam);
+document.title='DONE '+info.join(' ; ');
+</script>
