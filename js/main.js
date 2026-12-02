@@ -95,17 +95,18 @@ const sound=new Sound();let stepAcc=0,prevMummyState='',lastPX=0,lastPZ=0;
 const bestKey=()=>'coa_best_L'+level;
 const fmtT=t=>`${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,'0')}`;
 function winExit(){state='win';controls.enabled=false;if(document.pointerLockElement)document.exitPointerLock();$('btnAct').classList.add('hidden');
+  const LRI='\u2066',PDI='\u2069';
   const best=+(localStorage.getItem(bestKey())||0);let bestTxt='';
-  if(!best||tPlay<best){localStorage.setItem(bestKey(),Math.floor(tPlay));bestTxt=' ('+STR[lang].best+'!)'}else bestTxt=' | '+STR[lang].best+': '+fmtT(best);
+  if(!best||tPlay<best){localStorage.setItem(bestKey(),Math.floor(tPlay));bestTxt=' ('+LRI+STR[lang].best+'!'+PDI+')'}else bestTxt=' | '+STR[lang].best+': '+LRI+fmtT(best)+PDI;
   const deep=+(localStorage.getItem('coa_deepest')||0);if(level>deep)localStorage.setItem('coa_deepest',level);
   $('wTitle').textContent=STR[lang].lvlDone;$('wSub').textContent=STR[lang].level+' '+level;
   $('wNext').textContent=STR[lang].next;$('wShop').textContent=STR[lang].shop;
-  $('wTime').textContent=`${STR[lang].time}: ${fmtT(tPlay)}${bestTxt} | ${STR[lang].loot}: ${coins}`;
+  $('wTime').textContent=`${STR[lang].time}: ${LRI}${fmtT(tPlay)}${PDI}${bestTxt} | ${STR[lang].loot}: ${LRI}${coins}${PDI}`;
   // stage 7: exploration score on the win screen, best kept per maze size
   const es=exploreStats({maze,seen,explore,puzzle,discs});
   const eKey='coa_explore_L'+level,prevEx=+(localStorage.getItem(eKey)||0);let bestEx='';
-  if(es.pct>prevEx){localStorage.setItem(eKey,es.pct);bestEx=' ('+STR[lang].best+'!)'}else if(prevEx)bestEx=' | '+STR[lang].best+': '+prevEx+'%';
-  $('wExplore').textContent=`${STR[lang].exScore}: ${es.pct}%${bestEx} | ${STR[lang].exMap} ${es.mapPct}% · ${STR[lang].exNotes} ${es.notes}/${es.notesTotal} · ${STR[lang].exCoffins} ${es.coffins}/${es.coffinsTotal} · ${STR[lang].exSecrets} ${es.secrets}/${es.secretsTotal}`;
+  if(es.pct>prevEx){localStorage.setItem(eKey,es.pct);bestEx=' ('+LRI+STR[lang].best+'!'+PDI+')'}else if(prevEx)bestEx=' | '+STR[lang].best+': '+LRI+prevEx+'%'+PDI;
+  $('wExplore').textContent=`${STR[lang].exScore}: ${LRI}${es.pct}%${PDI}${bestEx} | ${STR[lang].exMap} ${LRI}${es.mapPct}%${PDI} · ${STR[lang].exNotes} ${LRI}${es.notes}/${es.notesTotal}${PDI} · ${STR[lang].exCoffins} ${LRI}${es.coffins}/${es.coffinsTotal}${PDI} · ${STR[lang].exSecrets} ${LRI}${es.secrets}/${es.secretsTotal}${PDI}`;
   clearSave(localStorage);show('win')}
 function lose(reason){if(state!=='play')return;state='lose';controls.enabled=false;if(document.pointerLockElement)document.exitPointerLock();$('btnAct').classList.add('hidden');
   $('lTitle').textContent=STR[lang].loseTitle;$('lSub').textContent=STR[lang][reason];show('lose')}
@@ -267,7 +268,7 @@ function buy(k){
   else{if(coins<PRICES.upg||burnUpg>=2)return;coins-=PRICES.upg;burnUpg++}
   sound.play('stone',.25);updateStats();refreshShop()}
 function showRecords(){const deep=+(localStorage.getItem('coa_deepest')||0);
-  $('mRecords').textContent=deep?STR[lang].records+': '+STR[lang].recLvl+' '+deep:''}
+  $('mRecords').textContent=deep?STR[lang].records+': '+STR[lang].recLvl+' \u2066'+deep+'\u2069':''}
 function pause(){if(state==='play'){state='pause';controls.enabled=false;if(document.pointerLockElement)document.exitPointerLock();saveGame(localStorage,gameState());show('pause')}else if(state==='pause')resume()}
 function resume(){state='play';controls.enabled=true;show(null)}
 controls.onPause=pause;controls.onTorch=()=>{if(state==='play')hand.set(!hand.on)};
