@@ -7,7 +7,7 @@ import {lineOfSight,findPath} from './los.js';
 export {lineOfSight,findPath};
 
 export class Mummy{
-  constructor(scene,maze,model,seed,avoid){
+  constructor(scene,maze,model,seed,avoid,flip){
     this.sc=scene;this.maze=maze;this.state='patrol';this.t=0;this.repath=0;this.path=null;this.wp=0;
     this.lastSeen=null;this.lastHeard=null;this.seenT=0;this.loseT=0;this.searchSpots=[];this.searchT=0;this.yaw=0;
     const rnd=(a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296})(seed*31+5);
@@ -22,9 +22,9 @@ export class Mummy{
       if(maze.grid[z*maze.size+x]||dist[z*maze.size+x]<4)continue;if(this.wps.some(w=>Math.abs(w[0]-x)+Math.abs(w[1]-z)<4))continue;this.wps.push([x,z])}
     if(!this.wps.length)this.wps=[best];
     this.wpI=0;
-    // model: CC0 Anubis as the Guardian of Amun, ~1.9m tall
+    // model: the Guardian of Amun, ~1.9m tall. flip rotates models that face +Z (e.g. the CC-BY mummy)
     this.g=new THREE.Group();
-    if(model){const h=model.size.y;const s=1.9/h;const w=place(model,s);this.g.add(w)}
+    if(model){const h=model.size.y;const s=1.9/h;const w=place(model,s);if(flip)w.rotation.y=Math.PI;this.g.add(w)}
     this.g.position.set(this.x,0,this.z);scene.add(this.g);
     this.bobT=0;
   }

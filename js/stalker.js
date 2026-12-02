@@ -14,7 +14,7 @@ const STRIKE_DIST=1.05;
 const FLEE_DIST=12;    // minimum distance from the player after a strike
 
 export class Stalker{
-  constructor(scene,maze,obj,seed,avoid){
+  constructor(scene,maze,obj,seed,avoid,avoid2){
     this.sc=scene;this.maze=maze;this.rnd=mulberry32((seed*131+29)|0);
     this.repath=0;this.path=null;this.wp=0;this.frozen=false;this.strikes=0;this.yaw=0;
     this.hunting=false;this.scentT=99;
@@ -25,7 +25,9 @@ export class Stalker{
     const dist=this._bfs(maze.start);
     let best=null,bd=-1;
     for(const [x,z] of this.open){const d=dist[z*size+x];
-      if(d>bd&&!(x===maze.exit[0]&&z===maze.exit[1])&&!(avoid&&Math.abs(x-avoid[0])<=1&&Math.abs(z-avoid[1])<=1)){bd=d;best=[x,z]}}
+      if(d>bd&&!(x===maze.exit[0]&&z===maze.exit[1])
+        &&!(avoid&&Math.abs(x-avoid[0])<=1&&Math.abs(z-avoid[1])<=1)
+        &&!(avoid2&&Math.abs(x-avoid2[0])<=1&&Math.abs(z-avoid2[1])<=1)){bd=d;best=[x,z]}}
     this.cell=best||this.open[0];this.x=(this.cell[0]+.5)*CELL;this.z=(this.cell[1]+.5)*CELL;
     this.obj=obj||null;
     if(this.obj){this.obj.position.set(this.x,0,this.z);if(scene)scene.add(this.obj)}

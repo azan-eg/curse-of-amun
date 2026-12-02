@@ -24,7 +24,7 @@ const $=id=>document.getElementById(id);
 const qs=new URLSearchParams(location.search);
 let lang=localStorage.getItem('coa_lang')||'ar';
 const PRESETS={low:{pr:.8,dust:70,fx:false,shadow:false},med:{pr:1,dust:150,fx:true,shadow:false},high:{pr:1.35,dust:230,fx:true,shadow:true}};
-let quality=qs.get('q')||localStorage.getItem('coa_q')||'med';
+let quality=qs.get('q')||localStorage.getItem('coa_q')||'med';if(!PRESETS[quality])quality='med';
 // AA stays off on Low to protect fps on mid phones (parent directive).
 const renderer=new THREE.WebGLRenderer({canvas:$('game'),antialias:quality!=='low',alpha:false,powerPreference:'high-performance'});
 renderer.outputColorSpace=THREE.SRGBColorSpace;
@@ -129,7 +129,7 @@ async function newGame(restore){
   puzzle=pcs[0]?new Puzzle(scene,maze,[pcs[0][0],pcs[0][1]],pcs[0][2],prnd):null;
   discs=pcs[1]?new DiscPuzzle(scene,maze,[pcs[1][0],pcs[1][1]],pcs[1][2],prnd):null;
   shakeT=0;rumbleShown=false;anubisHitT=0;
-  if(mummy)mummy.dispose();mummy=new Mummy(scene,maze,models['anubis'],seed,items.keyCell);
+  if(mummy)mummy.dispose();mummy=new Mummy(scene,maze,models['mummy']||models['anubis'],seed,items.keyCell,!!models['mummy']);
   // stage 5b: the Wraith of the Deep - a light-shy stalker that drains the torch on touch
   if(stalker)stalker.dispose();
   let wraithObj=null;
@@ -142,11 +142,13 @@ async function newGame(restore){
     const bd=new THREE.Mesh(new THREE.CylinderGeometry(.22,.3,1.15,12),wm);bd.position.y=.85;wraithObj.add(bd);
     const hd=new THREE.Mesh(new THREE.SphereGeometry(.16,12,10),wm);hd.position.y=1.55;wraithObj.add(hd);
   }
-  stalker=new Stalker(scene,maze,wraithObj,seed,items.keyCell);
+  stalker=new Stalker(scene,maze,wraithObj,seed,items.keyCell,mummy.cell);
   // stage 6a: exploration - openable coffins with loot, curse story notes
   if(explore)explore=null;
   {const exGroup=new THREE.Group();exGroup.name='explore';scene.add(exGroup);
   const noteMat=new THREE.MeshStandardMaterial({color:0xe8d9ae,roughness:.8,emissive:0x2a1e08,side:THREE.DoubleSide});
+  // stage 8: real papyrus texture on the notes (CC0)
+  new THREE.TextureLoader().load('assets/papyrus.jpg',t=>{t.colorSpace=THREE.SRGBColorSpace;noteMat.map=t;noteMat.color.set(0xffffff);noteMat.emissive.set(0x1c1408);noteMat.needsUpdate=true});
   const lootGold=new THREE.MeshStandardMaterial({color:0xe0b84f,metalness:.9,roughness:.25,emissive:0x241800});
   const lootOilM=new THREE.MeshStandardMaterial({color:0xb0642a,roughness:.5,emissive:0x201004});
   explore=new Explore(maze,seed,{
@@ -324,6 +326,7 @@ if(qs.get('shot')){(async()=>{seed=+qs.get('seed')||5;await newGame();const n=+q
   const a=path[Math.min(idx+3,path.length-1)];player.yaw=Math.atan2(-((a[0]-c[0])||(nx[0]-c[0])),-((a[1]-c[1])||(nx[1]-c[1])));if(qs.get('yaw'))player.yaw=+qs.get('yaw');
   if(qs.get('at')==='anubis'&&maze.statues&&maze.statues.length){const o=maze.statues[qs.get('si')?+qs.get('si'):0];let best=null;for(const d of [[0,1],[1,0],[0,-1],[-1,0]]){for(let k=1.2;k<=3.2;k+=.2){const x=o.x+d[0]*k,z=o.z+d[1]*k;if(!blocked(maze,x,z)){best=best||[x,z,d]}else break}}if(best){player.x=o.x+best[2][0]*2.4;player.z=o.z+best[2][1]*2.4;player.yaw=Math.atan2(best[2][0],best[2][1]);player.pitch=.12}}
   if(qs.get('at')==='door'){const [ex,ez]=maze.exit;const tx=(ex+.5)*CELL,tz=(ez+.5)*CELL;let best=null;for(const d of [[0,1],[1,0],[0,-1],[-1,0]]){const x=tx+d[0]*1.5,z=tz+d[1]*1.5;if(!blocked(maze,x,z)){best=[x,z,d];break}}if(best){player.x=best[0];player.z=best[1];player.yaw=Math.atan2(-best[2][0],-best[2][1])+Math.PI;player.pitch=.05}}
+  if(qs.get('at')==='mummy'&&mummy){const m=mummy;let best=null;for(const d of [[0,1],[1,0],[0,-1],[-1,0]]){const x=m.x+d[0]*2.4,z=m.z+d[1]*2.4;if(!blocked(maze,x,z)){best=[x,z,d];break}}if(best){player.x=best[0];player.z=best[1];player.yaw=Math.atan2(-(m.x-best[0]),-(m.z-best[1]));player.pitch=-.02}}
   if(qs.get('at')==='statue'){const o=maze.obstacles.find(o=>o.r>.4);if(o){player.x=o.x;player.z=o.z;let best=null;for(const d of [[0,1],[1,0],[0,-1],[-1,0]]){for(let k=1.2;k<=2.6;k+=.2){const x=o.x+d[0]*k,z=o.z+d[1]*k;if(!blocked(maze,x,z)){best=best||[x,z,d]}else break}}if(best){player.x=o.x+best[2][0]*2.2;player.z=o.z+best[2][1]*2.2;player.yaw=Math.atan2(best[2][0],best[2][1])}}}
   player.update(1/60,{mx:0,mz:.0});$('hud').classList.remove('hidden');renderer.render(scene,camera);const i=renderer.info.render;document.title='READY calls='+i.calls+' tris='+i.triangles+' tex='+renderer.info.memory.textures+' props='+JSON.stringify(world.props.count)})()}
 if(qs.get('menu')==='1')document.title='READY';

@@ -55,7 +55,7 @@ button.gold{background:linear-gradient(#e8c26a,#b98a2e);color:#1a0f04;font-weigh
 .bagSrc{opacity:.65;font-size:12px}
 #bagClose{margin-top:12px;width:100%;padding:10px;border-radius:10px;border:1px solid #8a6a2f;background:#241a0c;color:#f2e4bd;font-weight:700}
 
-#notePanel{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:9;width:min(86vw,360px);background:linear-gradient(160deg,#e8d9ae,#d9c28a);border:1px solid #8a6a2f;border-radius:8px;padding:18px;color:#3a2a12;box-shadow:0 12px 40px rgba(0,0,0,.7)}
+#notePanel{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:9;width:min(86vw,360px);background:linear-gradient(160deg,rgba(232,217,174,.94),rgba(217,194,138,.94)),url(../assets/papyrus.jpg) center/cover;border:1px solid #8a6a2f;border-radius:8px;padding:18px;color:#3a2a12;box-shadow:0 12px 40px rgba(0,0,0,.7)}
 #notePanel h3{margin:0 0 8px;color:#6a4a12;font-size:16px}
 #notePanel p{margin:0;font-size:17px;line-height:1.6}
 #noteClose{margin-top:14px;width:100%;padding:9px;border-radius:8px;border:1px solid #8a6a2f;background:#3a2a12;color:#f2e4bd;font-weight:700}
