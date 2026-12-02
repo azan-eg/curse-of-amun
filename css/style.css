@@ -25,13 +25,13 @@ button.gold{background:linear-gradient(#e8c26a,#b98a2e);color:#1a0f04;font-weigh
 #hud>*{pointer-events:auto}
 #hint{position:absolute;top:calc(max(14px,env(safe-area-inset-top)) + 26px);left:0;right:0;text-align:center;font-weight:700;text-shadow:0 1px 4px #000;pointer-events:none;color:#f0d9a0;opacity:.85}
 #btnPause{position:absolute;top:max(10px,env(safe-area-inset-top));right:12px;width:44px;height:44px;padding:0;border-radius:50%;font-weight:700}
-#look{position:absolute;right:0;top:70px;bottom:0;width:58%;z-index:1}
+#look{position:absolute;right:0;top:70px;bottom:0;width:55%;z-index:1}
 #stick{position:absolute;left:max(18px,env(safe-area-inset-left));bottom:max(30px,env(safe-area-inset-bottom));width:150px;height:150px;border-radius:50%;background:rgba(232,194,106,.1);border:2px solid rgba(232,194,106,.45);z-index:3}
 #knob{position:absolute;left:49px;top:49px;width:52px;height:52px;border-radius:50%;background:rgba(232,194,106,.65);pointer-events:none}
 .act{position:absolute;z-index:3;width:64px;height:64px;padding:0;border-radius:50%;font-size:13px;font-weight:700;background:rgba(232,194,106,.16);border-color:rgba(232,194,106,.65)}
 .act.on{background:rgba(232,194,106,.5)}
 #btnTorch{right:14px;bottom:130px}#btnRun{right:14px;bottom:50px}#btnAct{right:14px;bottom:210px}
-#moveZone{position:absolute;left:0;top:70px;bottom:0;width:55%;z-index:2}
+#moveZone{position:absolute;left:0;top:70px;bottom:0;width:45%;z-index:2}
 #map{position:absolute;top:max(10px,env(safe-area-inset-top));left:12px;width:112px;height:112px;border-radius:10px;border:1.5px solid rgba(232,194,106,.4);background:rgba(8,5,2,.5);z-index:3;pointer-events:none}
 #hud.sz-sm .act{width:52px;height:52px;font-size:11px}#hud.sz-lg .act{width:80px;height:80px;font-size:15px}
 #hud.sz-lg #btnTorch{bottom:146px}#hud.sz-lg #btnAct{bottom:232px}
