@@ -57,10 +57,10 @@ function setShadows(on){
   hand.light.shadow.bias=-.00035;
   hand.light.shadow.normalBias=.025;scene.traverse(o=>{if(o.material){(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.needsUpdate=true)}})}
 function cycleQuality(){quality=quality==='low'?'med':quality==='med'?'high':'low';localStorage.setItem('coa_q',quality);applyQuality()}
-const ui={stick:$('stick'),knob:$('knob'),look:$('look'),zone:$('moveZone'),run:$('btnRun'),torch:$('btnTorch'),pause:$('btnPause'),act:$('btnAct'),dpad:{u:document.querySelector('#dpad .du'),d:document.querySelector('#dpad .dd'),l:document.querySelector('#dpad .dl'),r:document.querySelector('#dpad .dr')}};
+const ui={look:$('look'),run:$('btnRun'),torch:$('btnTorch'),pause:$('btnPause'),act:$('btnAct'),dpad:{u:document.querySelector('#dpad .du'),d:document.querySelector('#dpad .dd'),l:document.querySelector('#dpad .dl'),r:document.querySelector('#dpad .dr')}};
 const controls=new Controls($('game'),ui);
 // settings: look sensitivity + button size, persisted
-let sensI=+(localStorage.getItem('coa_sens')??1),sizeI=+(localStorage.getItem('coa_size')??1),ctlI=+(localStorage.getItem('coa_ctl')??0),camI=+(localStorage.getItem('coa_cam')??0);
+let sensI=+(localStorage.getItem('coa_sens')??1),sizeI=+(localStorage.getItem('coa_size')??1),camI=+(localStorage.getItem('coa_cam')??0);
 let explorer=null; // third-person player body (KayKit CC0 adventurer)
 const SENS=[.65,1,1.45];
 function makeExplorer(md){const s=1.72/Math.max(.1,md.size.y);const grp=place(md,s);grp.visible=false;scene.add(grp);
@@ -70,8 +70,8 @@ function makeExplorer(md){const s=1.72/Math.max(.1,md.size.y);const grp=place(md
   return{grp,mixer,acts}}
 function applyCam(){const tp=camI===1;hand.root.visible=!tp&&state!=='intro';if(explorer)explorer.grp.visible=(tp&&state!=='menu')||state==='intro'}
 function applySettings(){controls.sens=SENS[sensI];const hud=$('hud');hud.classList.toggle('sz-sm',sizeI===0);hud.classList.toggle('sz-lg',sizeI===2);
-  hud.classList.toggle('ctl-pad',ctlI===1);controls.setMode(ctlI===1?'pad':'joy');applyCam();$('mDiff').textContent=STR[lang].diff+': '+STR[lang]['d_'+diffI];
-  $('pSens').textContent=STR[lang].sens+': '+STR[lang]['s_'+sensI];$('pSize').textContent=STR[lang].bsize+': '+STR[lang]['z_'+sizeI];$('pCtl').textContent=STR[lang].ctl+': '+STR[lang]['c_'+(ctlI===1?'pad':'joy')];$('pCam').textContent=STR[lang].cam+': '+STR[lang]['v_'+(camI===1?'tp':'fp')];$('btnAct').textContent=STR[lang].act}
+  applyCam();$('mDiff').textContent=STR[lang].diff+': '+STR[lang]['d_'+diffI];
+  $('pSens').textContent=STR[lang].sens+': '+STR[lang]['s_'+sensI];$('pSize').textContent=STR[lang].bsize+': '+STR[lang]['z_'+sizeI];$('pCam').textContent=STR[lang].cam+': '+STR[lang]['v_'+(camI===1?'tp':'fp')];$('btnAct').textContent=STR[lang].act}
 // minimap: explored cells reveal as you walk (fog of war)
 const mapC=$('map'),mctx=mapC.getContext('2d');const seen=new Set();let mapT=0;
 function revealMap(){if(!player||!maze)return;const cx=Math.floor(player.x/CELL),cz=Math.floor(player.z/CELL);for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++){const x=cx+dx,z=cz+dz;if(x>=0&&z>=0&&x<maze.size&&z<maze.size)seen.add(z*maze.size+x)}}
@@ -295,7 +295,6 @@ $('mStart').onclick=()=>{seed=+(qs.get('seed'))||Math.floor(Math.random()*1e6)+1
 $('mControls').onclick=()=>{$('ctrlBox').classList.remove('hidden')};$('mBack').onclick=()=>{$('ctrlBox').classList.add('hidden')};
 $('mLang').onclick=toggleLang;$('mQual').onclick=cycleQuality;$('pQual').onclick=cycleQuality;$('pLang').onclick=toggleLang;
 $('pSens').onclick=()=>{sensI=(sensI+1)%3;localStorage.setItem('coa_sens',sensI);applySettings()};
-$('pCtl').onclick=()=>{ctlI=(ctlI+1)%2;localStorage.setItem('coa_ctl',ctlI);applySettings()};
 $('pCam').onclick=()=>{camI=(camI+1)%2;localStorage.setItem('coa_cam',camI);applySettings()};
 $('pSize').onclick=()=>{sizeI=(sizeI+1)%3;localStorage.setItem('coa_size',sizeI);applySettings()};
 $('pResume').onclick=resume;$('pNew').onclick=()=>{seed=Math.floor(Math.random()*1e6)+1;level=1;runSeed=seed;newGame()};$('pMenu').onclick=()=>{state='menu';show('menu')};
@@ -434,7 +433,7 @@ function frame(now,noRender){
 requestAnimationFrame(frame);
 $('noteClose').addEventListener('click',()=>{$('notePanel').classList.add('hidden');noteOpen=false});
 function applyWatcherEvent(e){if(e.type==='vanish'){sound.play('whisper'+(1+Math.floor(Math.random()*3)),.55);sound.play('stone',.3)}}
-window.__game={sound,get state(){return state},get horror(){return horror},get player(){return player},get maze(){return maze},get fps(){return fps},newGame,camera,renderer,scene,hand,controls,get world(){return world},get items(){return items},get traps(){return traps},get puzzle(){return puzzle},get discs(){return discs},get mummy(){return mummy},get watchers(){return watchers},get stalker(){return stalker},get explore(){return explore},get nearAct(){return nearAct},get hearts(){return hearts},get coins(){return coins},get haveKey(){return haveKey},get timeLeft(){return timeLeft},get fuel(){return fuel},get inv(){return inv},get camI(){return camI},get ctlI(){return ctlI},get level(){return level},get diffI(){return diffI},get burnUpg(){return burnUpg},get introT(){return introT},get explorer(){return explorer},lose,winExit,debug:{setHearts(v){hearts=v;updateStats()},setFuel(v){fuel=v},setCam(v){camI=v;localStorage.setItem('coa_cam',v);applySettings()},step(ms=16){frame(last+ms,true)},render(){renderer.render(scene,camera)},setCtl(v){ctlI=v;localStorage.setItem('coa_ctl',v);applySettings()},setCoins(v){coins=v;updateStats()},setDiff(v){diffI=v;applySettings()},buy,openShop,closeShop,skipIntro(){endIntro()},saveNow(){return saveGame(localStorage,gameState())},exploreStats(){return exploreStats({maze,seen,explore,puzzle,discs})},forceEvent(t){if(!horror)return null;const e=horror.force(t);applyEvent(e);return e},forceVanish(){if(!watchers)return null;const e=watchers.forceVanish(player.x,player.z);if(e)applyWatcherEvent(e);return e}}};
+window.__game={sound,get state(){return state},get horror(){return horror},get player(){return player},get maze(){return maze},get fps(){return fps},newGame,camera,renderer,scene,hand,controls,get world(){return world},get items(){return items},get traps(){return traps},get puzzle(){return puzzle},get discs(){return discs},get mummy(){return mummy},get watchers(){return watchers},get stalker(){return stalker},get explore(){return explore},get nearAct(){return nearAct},get hearts(){return hearts},get coins(){return coins},get haveKey(){return haveKey},get timeLeft(){return timeLeft},get fuel(){return fuel},get inv(){return inv},get camI(){return camI},get level(){return level},get diffI(){return diffI},get burnUpg(){return burnUpg},get introT(){return introT},get explorer(){return explorer},lose,winExit,debug:{setHearts(v){hearts=v;updateStats()},setFuel(v){fuel=v},setCam(v){camI=v;localStorage.setItem('coa_cam',v);applySettings()},step(ms=16){frame(last+ms,true)},render(){renderer.render(scene,camera)},setCoins(v){coins=v;updateStats()},setDiff(v){diffI=v;applySettings()},buy,openShop,closeShop,skipIntro(){endIntro()},saveNow(){return saveGame(localStorage,gameState())},exploreStats(){return exploreStats({maze,seen,explore,puzzle,discs})},forceEvent(t){if(!horror)return null;const e=horror.force(t);applyEvent(e);return e},forceVanish(){if(!watchers)return null;const e=watchers.forceVanish(player.x,player.z);if(e)applyWatcherEvent(e);return e}}};
 // ---- test hooks (only active with query params) ----
 if(qs.get('shot')){(async()=>{seed=+qs.get('seed')||5;await newGame();const n=+qs.get('shot');const path=solve(maze);
   const idx=n===1?0:n===2?Math.floor(path.length*.4):Math.floor(path.length*.92);const c=path[idx],nx=path[Math.min(idx+1,path.length-1)];
