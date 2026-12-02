@@ -57,13 +57,21 @@ function setShadows(on){
   hand.light.shadow.bias=-.00035;
   hand.light.shadow.normalBias=.025;scene.traverse(o=>{if(o.material){(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.needsUpdate=true)}})}
 function cycleQuality(){quality=quality==='low'?'med':quality==='med'?'high':'low';localStorage.setItem('coa_q',quality);applyQuality()}
-const ui={stick:$('stick'),knob:$('knob'),look:$('look'),zone:$('moveZone'),run:$('btnRun'),torch:$('btnTorch'),pause:$('btnPause'),act:$('btnAct')};
+const ui={stick:$('stick'),knob:$('knob'),look:$('look'),zone:$('moveZone'),run:$('btnRun'),torch:$('btnTorch'),pause:$('btnPause'),act:$('btnAct'),dpad:{u:document.querySelector('#dpad .du'),d:document.querySelector('#dpad .dd'),l:document.querySelector('#dpad .dl'),r:document.querySelector('#dpad .dr')}};
 const controls=new Controls($('game'),ui);
 // settings: look sensitivity + button size, persisted
-let sensI=+(localStorage.getItem('coa_sens')??1),sizeI=+(localStorage.getItem('coa_size')??1);
+let sensI=+(localStorage.getItem('coa_sens')??1),sizeI=+(localStorage.getItem('coa_size')??1),ctlI=+(localStorage.getItem('coa_ctl')??0),camI=+(localStorage.getItem('coa_cam')??0);
+let explorer=null; // third-person player body (KayKit CC0 adventurer)
 const SENS=[.65,1,1.45];
+function makeExplorer(md){const s=1.72/Math.max(.1,md.size.y);const grp=place(md,s);grp.visible=false;scene.add(grp);
+  const mixer=new THREE.AnimationMixer(grp.children[0]);
+  const clip=n=>THREE.AnimationClip.findByName(md.anims,n);
+  const acts={};for(const[n,c]of[['idle','Idle'],['walk','Walking_A'],['run','Running_A']]){const cl=clip(c);if(cl){acts[n]=mixer.clipAction(cl);acts[n].play();acts[n].weight=n==='idle'?1:0}}
+  return{grp,mixer,acts}}
+function applyCam(){const tp=camI===1;hand.root.visible=!tp;if(explorer)explorer.grp.visible=tp&&state!=='menu'}
 function applySettings(){controls.sens=SENS[sensI];const hud=$('hud');hud.classList.toggle('sz-sm',sizeI===0);hud.classList.toggle('sz-lg',sizeI===2);
-  $('pSens').textContent=STR[lang].sens+': '+STR[lang]['s_'+sensI];$('pSize').textContent=STR[lang].bsize+': '+STR[lang]['z_'+sizeI];$('btnAct').textContent=STR[lang].act}
+  hud.classList.toggle('ctl-pad',ctlI===1);controls.setMode(ctlI===1?'pad':'joy');applyCam();
+  $('pSens').textContent=STR[lang].sens+': '+STR[lang]['s_'+sensI];$('pSize').textContent=STR[lang].bsize+': '+STR[lang]['z_'+sizeI];$('pCtl').textContent=STR[lang].ctl+': '+STR[lang]['c_'+(ctlI===1?'pad':'joy')];$('pCam').textContent=STR[lang].cam+': '+STR[lang]['v_'+(camI===1?'tp':'fp')];$('btnAct').textContent=STR[lang].act}
 // minimap: explored cells reveal as you walk (fog of war)
 const mapC=$('map'),mctx=mapC.getContext('2d');const seen=new Set();let mapT=0;
 function revealMap(){if(!player||!maze)return;const cx=Math.floor(player.x/CELL),cz=Math.floor(player.z/CELL);for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++){const x=cx+dx,z=cz+dz;if(x>=0&&z>=0&&x<maze.size&&z<maze.size)seen.add(z*maze.size+x)}}
@@ -120,7 +128,7 @@ async function newGame(restore){
   state='loading';show('loading');$('hud').classList.add('hidden');controls.enabled=false;
   await new Promise(r=>setTimeout(r,30));
   if(world)world.dispose();
-  maze=generate(size,seed);if(!models){models=await loadModels(renderer);hand.useModel(models['handheld-torch'])}world=await buildWorld(maze,scene,models);world.props.vis=maze.vis;player=new Player(maze);applyQuality();
+  maze=generate(size,seed);if(!models){models=await loadModels(renderer);hand.useModel(models['handheld-torch'])}world=await buildWorld(maze,scene,models);world.props.vis=maze.vis;player=new Player(maze);if(!explorer&&models['explorer']&&models['explorer'].anims.length)explorer=makeExplorer(models['explorer']);applyQuality();applyCam();
   if(items)items.dispose();if(traps)traps.dispose();if(puzzle)puzzle.dispose();
   items=new Items(scene,maze,seed);traps=new Traps(scene,maze,seed);
   const prnd=(a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296})(seed*97+7);
@@ -211,6 +219,8 @@ $('mStart').onclick=()=>{seed=+(qs.get('seed'))||Math.floor(Math.random()*1e6)+1
 $('mControls').onclick=()=>{$('ctrlBox').classList.remove('hidden')};$('mBack').onclick=()=>{$('ctrlBox').classList.add('hidden')};
 $('mLang').onclick=toggleLang;$('mQual').onclick=cycleQuality;$('pQual').onclick=cycleQuality;$('pLang').onclick=toggleLang;
 $('pSens').onclick=()=>{sensI=(sensI+1)%3;localStorage.setItem('coa_sens',sensI);applySettings()};
+$('pCtl').onclick=()=>{ctlI=(ctlI+1)%2;localStorage.setItem('coa_ctl',ctlI);applySettings()};
+$('pCam').onclick=()=>{camI=(camI+1)%2;localStorage.setItem('coa_cam',camI);applySettings()};
 $('pSize').onclick=()=>{sizeI=(sizeI+1)%3;localStorage.setItem('coa_size',sizeI);applySettings()};
 $('pResume').onclick=resume;$('pNew').onclick=()=>{seed=Math.floor(Math.random()*1e6)+1;newGame()};$('pMenu').onclick=()=>{state='menu';show('menu')};
 $('wAgain').onclick=()=>{seed=Math.floor(Math.random()*1e6)+1;newGame()};$('wMenu').onclick=()=>{state='menu';show('menu')};
@@ -226,15 +236,39 @@ $('btnBag').onclick=openBag;$('bagClose').onclick=closeBag;
 addEventListener('keydown',e=>{if(e.key==='b'||e.key==='B'){if(state==='play')openBag();else if(state==='bag')closeBag()}});
 applyLang();refreshCont();
 let last=performance.now(),acc=0,frames=0,fpsT=0,fps=60;
-function frame(now){
+function frame(now,noRender){
   const dt=Math.min(.1,(now-last)/1000);last=now;
   if(state==='play'&&player){
     player.update(dt,controls.sample());tPlay+=dt;
     saveT+=dt;if(saveT>=8){saveT=0;saveGame(localStorage,gameState())}
     const bobA=Math.min(1,player.speed/3)*.035;
-    camera.position.set(player.x,player.y+Math.abs(Math.sin(player.bob))*bobA-bobA*.5,player.z);
-    if(shakeT>0){shakeT-=dt;camera.position.x+=(Math.random()-.5)*.06;camera.position.y+=(Math.random()-.5)*.05}
-    camera.rotation.set(player.pitch+Math.sin(player.bob*.5)*.004*Math.min(1,player.speed/3),player.yaw+Math.sin(player.bob*.5)*.004*Math.min(1,player.speed/3),0);
+    const eyeY=player.y+Math.abs(Math.sin(player.bob))*bobA-bobA*.5;
+    if(camI===1){
+      // third person: camera on a boom behind the player, shortened when a wall blocks it
+      const cp=Math.max(-.9,Math.min(.9,player.pitch));
+      const bx=Math.sin(player.yaw),bz=Math.cos(player.yaw); // backward (yaw 0 faces -Z)
+      let cx=player.x,cy=eyeY+.45,cz=player.z;
+      for(let d=2.7;d>=.35;d-=.35){
+        const tx=player.x+bx*d,ty=Math.min(WALL_H-.25,eyeY+.45+d*Math.sin(cp)*.5),tz=player.z+bz*d;
+        cx=tx;cy=ty;cz=tz;
+        if(!blocked(maze,tx,tz,.4))break;
+      }
+      camera.position.set(cx,cy,cz);
+      if(shakeT>0){shakeT-=dt;camera.position.x+=(Math.random()-.5)*.06;camera.position.y+=(Math.random()-.5)*.05}
+      camera.lookAt(player.x-bx*2.2,player.y-.05+Math.sin(cp)*2.2,player.z-bz*2.2);
+      // the torch light stays with the player, not the detached camera
+      const wp=camera.worldToLocal(new THREE.Vector3(player.x,player.y-.1,player.z));
+      hand.light.position.copy(wp);hand.glow.position.set(wp.x,wp.y-.25,wp.z);
+      if(explorer){explorer.grp.position.set(player.x,0,player.z);explorer.grp.rotation.y=player.yaw+Math.PI;
+        const want=player.speed>3.6?'run':player.speed>.25?'walk':'idle';
+        for(const[n,a]of Object.entries(explorer.acts)){const t=n===want?1:0;a.weight+=(t-a.weight)*Math.min(1,dt*10)}
+        explorer.mixer.update(dt)}
+    }else{
+      camera.position.set(player.x,eyeY,player.z);
+      if(shakeT>0){shakeT-=dt;camera.position.x+=(Math.random()-.5)*.06;camera.position.y+=(Math.random()-.5)*.05}
+      camera.rotation.set(player.pitch+Math.sin(player.bob*.5)*.004*Math.min(1,player.speed/3),player.yaw+Math.sin(player.bob*.5)*.004*Math.min(1,player.speed/3),0);
+      hand.light.position.set(.1,-.0,-.75);hand.glow.position.set(.0,-.12,-.32);
+    }
     hand.update(now/1000,dt,player.speed,player.bob);
     if(world){for(let i=0;i<world.flames.length;i++){const f=world.flames[i],b=world.flameBase[i];const k=1+Math.sin(now/1000*(9+i)+i)*.12+Math.sin(now/1000*(23+i))*.06;f.scale.set(b.x*k,b.y*k,1)}}
     if(world){let bd=1e9,bp=null;const cands=world.torchSpots.map(p=>[p.x,2.1,p.z]).concat((maze.statues||[]).map(o=>[o.x,1.7,o.z]));for(const c of cands){const d=(c[0]-player.x)**2+(c[2]-player.z)**2;if(d<bd){bd=d;bp=c}}if(bp){nearL.position.set(bp[0],bp[1],bp[2]);nearL.visible=true;nearL.intensity=14*(1+Math.sin(now/1000*7)*.08+Math.sin(now/1000*19)*.04)*(quality==='low'?.8:1)}else nearL.visible=false}
@@ -243,10 +277,10 @@ function frame(now){
     mapT+=dt;if(mapT>.15){mapT=0;revealMap();drawMap();updateStats()}
     timeLeft-=dt;if(timeLeft<=0){timeLeft=0;updateStats();lose('timeUp')}
     invT=Math.max(0,invT-dt);flashT=Math.max(0,flashT-dt);$('flash').style.opacity=Math.min(1,flashT*2.4);
-    if(hand.on){fuel-=dt*.9;if(fuel<=0){fuel=0;hand.set(false);showToast(STR[lang].torchOut)}else if(fuel<20&&!fuelWarned){fuelWarned=true;showToast(STR[lang].fuelLow)}if(fuel>25)fuelWarned=false}
+    if(hand.on){fuel-=dt*.55;if(fuel<=0){fuel=0;hand.set(false);showToast(STR[lang].torchOut)}else if(fuel<20&&!fuelWarned){fuelWarned=true;showToast(STR[lang].fuelLow)}if(fuel>25)fuelWarned=false}
     if(items){const got=items.update(now/1000,dt,player.x,player.z);
       for(const g of got){if(g==='key'){haveKey=true;showToast(STR[lang].toastKey);$('hint').textContent=STR[lang].objDoor;inv.flag('key');inv.add('key',STR[lang].itKey,STR[lang].srcKey,tPlay)}
-        else if(g==='oil'){fuel=Math.min(100,fuel+45);showToast(STR[lang].toastOil);inv.add('oil',STR[lang].itOil,STR[lang].srcCorr,tPlay)}
+        else if(g==='oil'){fuel=Math.min(100,fuel+50);showToast(STR[lang].toastOil);inv.add('oil',STR[lang].itOil,STR[lang].srcCorr,tPlay)}
         else if(g==='heal'){hearts=Math.min(3,hearts+1);showToast(STR[lang].toastHeal);inv.add('heal',STR[lang].itHeal,STR[lang].srcCorr,tPlay)}
         else if(g==='gem'){coins+=3}else{coins++}updateStats()}}
     if(traps){const hit=traps.update(dt,now/1000,player.x,player.z);if(hit){if(mummy)mummy.hear(player.x,player.z);if(invT<=0){hearts--;invT=1.5;flashT=.5;updateStats();if(hearts<=0)lose('dead')}}}
@@ -312,12 +346,12 @@ function frame(now){
   }
   // adaptive resolution: drop pixel ratio if fps stays low
   frames++;fpsT+=dt;if(fpsT>=1){fps=frames/fpsT;frames=0;fpsT=0;if(state==='play'){if(fps<27&&pixelRatio>.8){pixelRatio=Math.max(.8,pixelRatio-.15);resize()}else if(fps>53&&pixelRatio<Math.min(devicePixelRatio||1,PRESETS[quality].pr)){pixelRatio=Math.min(devicePixelRatio||1,PRESETS[quality].pr,pixelRatio+.05);resize()}}}
-  renderer.render(scene,camera);requestAnimationFrame(frame);
+  if(!noRender){renderer.render(scene,camera);requestAnimationFrame(frame)}
 }
 requestAnimationFrame(frame);
 $('noteClose').addEventListener('click',()=>{$('notePanel').classList.add('hidden');noteOpen=false});
 function applyWatcherEvent(e){if(e.type==='vanish'){sound.play('whisper'+(1+Math.floor(Math.random()*3)),.55);sound.play('stone',.3)}}
-window.__game={sound,get state(){return state},get horror(){return horror},get player(){return player},get maze(){return maze},get fps(){return fps},newGame,camera,renderer,scene,hand,controls,get world(){return world},get items(){return items},get traps(){return traps},get puzzle(){return puzzle},get discs(){return discs},get mummy(){return mummy},get watchers(){return watchers},get stalker(){return stalker},get explore(){return explore},get nearAct(){return nearAct},get hearts(){return hearts},get coins(){return coins},get haveKey(){return haveKey},get timeLeft(){return timeLeft},get fuel(){return fuel},get inv(){return inv},lose,winExit,debug:{setHearts(v){hearts=v;updateStats()},setFuel(v){fuel=v},saveNow(){return saveGame(localStorage,gameState())},exploreStats(){return exploreStats({maze,seen,explore,puzzle,discs})},forceEvent(t){if(!horror)return null;const e=horror.force(t);applyEvent(e);return e},forceVanish(){if(!watchers)return null;const e=watchers.forceVanish(player.x,player.z);if(e)applyWatcherEvent(e);return e}}};
+window.__game={sound,get state(){return state},get horror(){return horror},get player(){return player},get maze(){return maze},get fps(){return fps},newGame,camera,renderer,scene,hand,controls,get world(){return world},get items(){return items},get traps(){return traps},get puzzle(){return puzzle},get discs(){return discs},get mummy(){return mummy},get watchers(){return watchers},get stalker(){return stalker},get explore(){return explore},get nearAct(){return nearAct},get hearts(){return hearts},get coins(){return coins},get haveKey(){return haveKey},get timeLeft(){return timeLeft},get fuel(){return fuel},get inv(){return inv},get camI(){return camI},get ctlI(){return ctlI},get explorer(){return explorer},lose,winExit,debug:{setHearts(v){hearts=v;updateStats()},setFuel(v){fuel=v},setCam(v){camI=v;localStorage.setItem('coa_cam',v);applySettings()},step(ms=16){frame(last+ms,true)},render(){renderer.render(scene,camera)},setCtl(v){ctlI=v;localStorage.setItem('coa_ctl',v);applySettings()},saveNow(){return saveGame(localStorage,gameState())},exploreStats(){return exploreStats({maze,seen,explore,puzzle,discs})},forceEvent(t){if(!horror)return null;const e=horror.force(t);applyEvent(e);return e},forceVanish(){if(!watchers)return null;const e=watchers.forceVanish(player.x,player.z);if(e)applyWatcherEvent(e);return e}}};
 // ---- test hooks (only active with query params) ----
 if(qs.get('shot')){(async()=>{seed=+qs.get('seed')||5;await newGame();const n=+qs.get('shot');const path=solve(maze);
   const idx=n===1?0:n===2?Math.floor(path.length*.4):Math.floor(path.length*.92);const c=path[idx],nx=path[Math.min(idx+1,path.length-1)];

@@ -50,7 +50,7 @@ export class Items{
     const spots=open.filter(c=>!(c[0]===kc[0]&&c[1]===kc[1]));
     // oil flasks + heal ankhs in their own random cells
     const used=new Set();const take=()=>{for(let t=0;t<40;t++){const c=spots[Math.floor(rnd()*spots.length)];const k=c[0]+','+c[1];if(!used.has(k)){used.add(k);return c}}return null};
-    for(let i=0;i<3;i++){const c=take();if(!c)break;const m=makeFlask();m.position.set((c[0]+.5)*CELL+(rnd()-.5),.8,(c[1]+.5)*CELL+(rnd()-.5));this.group.add(m);this.list.push({type:'oil',mesh:m,x:m.position.x,z:m.position.z,taken:false,ph:rnd()*6})}
+    for(let i=0;i<4;i++){const c=take();if(!c)break;const m=makeFlask();m.position.set((c[0]+.5)*CELL+(rnd()-.5),.8,(c[1]+.5)*CELL+(rnd()-.5));this.group.add(m);this.list.push({type:'oil',mesh:m,x:m.position.x,z:m.position.z,taken:false,ph:rnd()*6})}
     for(let i=0;i<3;i++){const c=take();if(!c)break;const m=makeHeal();m.position.set((c[0]+.5)*CELL+(rnd()-.5),.9,(c[1]+.5)*CELL+(rnd()-.5));this.group.add(m);this.list.push({type:'heal',mesh:m,x:m.position.x,z:m.position.z,taken:false,ph:rnd()*6})}
     for(let i=0;i<spots.length&&this.list.length<21;i++){
       const c=spots[Math.floor(rnd()*spots.length)];if(this.list.some(o=>o.cx===c[0]&&o.cz===c[1]))continue;
