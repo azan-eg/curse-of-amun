@@ -208,6 +208,7 @@ async function newGame(restore,advance){
 }
 // stage 10: scripted intro - the explorer walks in, the gate slams shut, he lights the torch
 function startIntro(){
+  if(!explorer||!explorer.grp)return; // model failed to load (slow connection): skip the intro, stay in play
   state='intro';introT=0;controls.enabled=false;$('hud').classList.add('hidden');
   introYaw=player.yaw;explorer.grp.visible=true;explorer.override='walk';
   const fx=-Math.sin(introYaw),fz=-Math.cos(introYaw);
@@ -221,6 +222,7 @@ function startIntro(){
   $('btnSkip').textContent=STR[lang].skip;$('btnSkip').classList.remove('hidden');
 }
 function introUpdate(dt){
+  if(!explorer||!explorer.grp){endIntro();return}
   introT+=dt;const g=explorer.grp;explorer.mixer.update(dt);
   const fx=-Math.sin(introYaw),fz=-Math.cos(introYaw);
   if(introT<2.2){
@@ -244,6 +246,7 @@ function introUpdate(dt){
 }
 function endIntro(){
   if(state!=='intro')return;
+  if(!explorer||!explorer.grp){state='play';introT=-1;controls.enabled=true;$('hud').classList.remove('hidden');$('btnSkip').classList.add('hidden');hand.set(true);hand.light.intensity=30;applyCam();updateStats();return}
   const g=explorer.grp;
   player.x=g.position.x;player.z=g.position.z;player.yaw=introYaw;
   if(blocked(maze,player.x,player.z)){const[sx,sz]=maze.start;player.x=(sx+.5)*CELL;player.z=(sz+.5)*CELL}
