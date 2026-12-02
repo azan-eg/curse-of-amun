@@ -68,9 +68,9 @@ function makeExplorer(md){const s=1.72/Math.max(.1,md.size.y);const grp=place(md
   const clip=n=>THREE.AnimationClip.findByName(md.anims,n);
   const acts={};for(const[n,c]of[['idle','Idle'],['walk','Walking_A'],['run','Running_A']]){const cl=clip(c);if(cl){acts[n]=mixer.clipAction(cl);acts[n].play();acts[n].weight=n==='idle'?1:0}}
   return{grp,mixer,acts}}
-function applyCam(){const tp=camI===1;hand.root.visible=!tp;if(explorer)explorer.grp.visible=tp&&state!=='menu'}
+function applyCam(){const tp=camI===1;hand.root.visible=!tp&&state!=='intro';if(explorer)explorer.grp.visible=(tp&&state!=='menu')||state==='intro'}
 function applySettings(){controls.sens=SENS[sensI];const hud=$('hud');hud.classList.toggle('sz-sm',sizeI===0);hud.classList.toggle('sz-lg',sizeI===2);
-  hud.classList.toggle('ctl-pad',ctlI===1);controls.setMode(ctlI===1?'pad':'joy');applyCam();
+  hud.classList.toggle('ctl-pad',ctlI===1);controls.setMode(ctlI===1?'pad':'joy');applyCam();$('mDiff').textContent=STR[lang].diff+': '+STR[lang]['d_'+diffI];
   $('pSens').textContent=STR[lang].sens+': '+STR[lang]['s_'+sensI];$('pSize').textContent=STR[lang].bsize+': '+STR[lang]['z_'+sizeI];$('pCtl').textContent=STR[lang].ctl+': '+STR[lang]['c_'+(ctlI===1?'pad':'joy')];$('pCam').textContent=STR[lang].cam+': '+STR[lang]['v_'+(camI===1?'tp':'fp')];$('btnAct').textContent=STR[lang].act}
 // minimap: explored cells reveal as you walk (fog of war)
 const mapC=$('map'),mctx=mapC.getContext('2d');const seen=new Set();let mapT=0;
@@ -87,16 +87,23 @@ let horror=null,fullTime=300,flickT=0,flickDur=1,flickDepth=0;
 let watchers=null;
 let stalker=null;
 let explore=null,noteOpen=false,saveT=0;
+// stage 10: levels, difficulty, run economy (coins + shop), intro sequence
+let level=1,runSeed=seed,diffI=+(localStorage.getItem('coa_diff')??1),burnUpg=0,introT=-1,introGate=null,introYaw=0;
+const DIFF=[{t:1.25,spd:.8,burn:.45},{t:1,spd:1,burn:.55},{t:.8,spd:1.25,burn:.7}];
+const PRICES={oil:20,heal:30,upg:50};
 const sound=new Sound();let stepAcc=0,prevMummyState='',lastPX=0,lastPZ=0;
-const bestKey=()=>'coa_best_'+size;
+const bestKey=()=>'coa_best_L'+level;
 const fmtT=t=>`${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,'0')}`;
 function winExit(){state='win';controls.enabled=false;if(document.pointerLockElement)document.exitPointerLock();$('btnAct').classList.add('hidden');
   const best=+(localStorage.getItem(bestKey())||0);let bestTxt='';
   if(!best||tPlay<best){localStorage.setItem(bestKey(),Math.floor(tPlay));bestTxt=' ('+STR[lang].best+'!)'}else bestTxt=' | '+STR[lang].best+': '+fmtT(best);
+  const deep=+(localStorage.getItem('coa_deepest')||0);if(level>deep)localStorage.setItem('coa_deepest',level);
+  $('wTitle').textContent=STR[lang].lvlDone;$('wSub').textContent=STR[lang].level+' '+level;
+  $('wNext').textContent=STR[lang].next;$('wShop').textContent=STR[lang].shop;
   $('wTime').textContent=`${STR[lang].time}: ${fmtT(tPlay)}${bestTxt} | ${STR[lang].loot}: ${coins}`;
   // stage 7: exploration score on the win screen, best kept per maze size
   const es=exploreStats({maze,seen,explore,puzzle,discs});
-  const eKey='coa_explore_'+size,prevEx=+(localStorage.getItem(eKey)||0);let bestEx='';
+  const eKey='coa_explore_L'+level,prevEx=+(localStorage.getItem(eKey)||0);let bestEx='';
   if(es.pct>prevEx){localStorage.setItem(eKey,es.pct);bestEx=' ('+STR[lang].best+'!)'}else if(prevEx)bestEx=' | '+STR[lang].best+': '+prevEx+'%';
   $('wExplore').textContent=`${STR[lang].exScore}: ${es.pct}%${bestEx} | ${STR[lang].exMap} ${es.mapPct}% · ${STR[lang].exNotes} ${es.notes}/${es.notesTotal} · ${STR[lang].exCoffins} ${es.coffins}/${es.coffinsTotal} · ${STR[lang].exSecrets} ${es.secrets}/${es.secretsTotal}`;
   clearSave(localStorage);show('win')}
@@ -104,10 +111,10 @@ function lose(reason){if(state!=='play')return;state='lose';controls.enabled=fal
   $('lTitle').textContent=STR[lang].loseTitle;$('lSub').textContent=STR[lang][reason];show('lose')}
 function showToast(txt){const t=$('toast');t.textContent=txt;t.classList.remove('hidden');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.add('hidden'),2200)}
 function updateStats(){$('stHearts').textContent='♥'.repeat(hearts)+'♡'.repeat(Math.max(0,3-hearts));$('stTime').textContent=fmtT(Math.max(0,timeLeft));$('stCoins').textContent='◈ '+coins;$('stKey').textContent=haveKey?'⚿':'';
-  $('stTime').style.color=timeLeft<30?'#e0483a':'';$('stFuel').firstElementChild.style.width=Math.max(0,fuel)+'%'}
+  $('stLvl').textContent=(lang==='ar'?'م':'L')+level;$('stTime').style.color=timeLeft<30?'#e0483a':'';$('stFuel').firstElementChild.style.width=Math.max(0,fuel)+'%'}
 // stage 7: autosave snapshot of the live run + continue buttons on menu/lose screens
-const gameState=()=>({seed,size,tPlay,player,hearts,timeLeft,coins,haveKey,fuel,items,explore,puzzle,discs,inv,seen});
-function refreshCont(){const d=loadSave(localStorage);$('mCont').classList.toggle('hidden',!d);$('lCont').classList.toggle('hidden',!d)}
+const gameState=()=>({seed,size,tPlay,player,hearts,timeLeft,coins,haveKey,fuel,items,explore,puzzle,discs,inv,seen,level,runSeed,burnUpg});
+function refreshCont(){const d=loadSave(localStorage);$('mCont').classList.toggle('hidden',!d);$('lCont').classList.toggle('hidden',!d);showRecords()}
 const show=id=>{for(const s of ['menu','loading','pause','win','lose'])$('screen-'+s).classList.toggle('hidden',s!==id);if(id==='menu'||id==='lose')refreshCont()};
 function applyEvent(e){
   if(e.type==='whisper')sound.play('whisper'+e.variant,e.vol,e.rate,e.pan);
@@ -117,14 +124,15 @@ function applyEvent(e){
 }
 function applyLang(){const s=STR[lang];document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';
   $('tag').textContent=s.tag;$('mStart').textContent=s.start;$('mControls').textContent=s.controls;$('mLang').textContent=s.lang;$('ctrlText').textContent=s.ctrlText;$('mBack').textContent=s.back;
-  $('loadText').textContent=s.loading;$('pTitle').textContent=s.pause;$('pResume').textContent=s.resume;$('pNew').textContent=s.restart;$('pLang').textContent=s.lang;$('pMenu').textContent=s.menu;
+  $('loadText').textContent=s.loading;$('pTitle').textContent=s.pause;$('pResume').textContent=s.resume;$('pNew').textContent=s.restart;$('pShop').textContent=s.shop;$('pLang').textContent=s.lang;$('pMenu').textContent=s.menu;
   $('lTitle').textContent=s.loseTitle;$('lRetry').textContent=s.retry;$('lMenu').textContent=s.menu;
   $('bagTitle').textContent=s.bag;$('bagClose').textContent=s.close;$('mCont').textContent=s.cont;$('lCont').textContent=s.cont;
   $('wTitle').textContent=s.found;$('wSub').textContent=s.foundSub;$('wAgain').textContent=s.again;$('wMenu').textContent=s.menu;$('hint').textContent=s.hint;$('btnRun').textContent=s.run;$('btnTorch').textContent=s.torch;
   $('logoAr').textContent=s.ar;if(typeof applyQuality==='function'&&typeof hand!=='undefined')applyQuality();if(typeof applySettings==='function')applySettings()}
 function toggleLang(){lang=lang==='ar'?'en':'ar';localStorage.setItem('coa_lang',lang);applyLang()}
-async function newGame(restore){
-  if(restore){seed=restore.seed;size=restore.size}else clearSave(localStorage);
+async function newGame(restore,advance){
+  if(restore){seed=restore.seed;size=restore.size;level=restore.level||1;burnUpg=restore.burnUpg||0;runSeed=restore.runSeed||seed}
+  else{clearSave(localStorage);size=(level===1&&qs.get('n'))?+qs.get('n'):Math.min(15,8+level)}
   state='loading';show('loading');$('hud').classList.add('hidden');controls.enabled=false;
   await new Promise(r=>setTimeout(r,30));
   if(world)world.dispose();
@@ -172,7 +180,7 @@ async function newGame(restore){
     coffinFx(c){sound.play('stone',.5)}})}
   maze.obstacles=maze.obstacles||[];maze.obstacles.push({x:items.keyCell[0]*CELL+CELL/2,z:items.keyCell[1]*CELL+CELL/2,r:.32});
   doorObst={x:world.door.x,z:world.door.z,r:.5};maze.obstacles.push(doorObst);doorBaseY=world.door.slab.position.y;doorAnim=-1;
-  hearts=3;timeLeft=180+size*14;fullTime=timeLeft;coins=0;haveKey=false;invT=0;flashT=0;fuel=100;fuelWarned=false;inv=new Inventory();
+  if(!advance){hearts=3;coins=0;fuel=100;burnUpg=0;inv=new Inventory()}haveKey=false;invT=0;flashT=0;timeLeft=Math.round((180+size*14)*DIFF[diffI].t);fullTime=timeLeft;fuelWarned=false;
   horror=new HorrorEvents(seed);flickT=0;flickDur=1;flickDepth=0;
   watchers=new Watchers(maze,seed);
   items.canTake=t=>t!=='heal'||hearts<3;
@@ -193,9 +201,73 @@ async function newGame(restore){
     $('hint').textContent=haveKey?STR[lang].objDoor:STR[lang].objKey;
     updateStats()}
   revealMap();drawMap();state='play';show(null);$('hud').classList.remove('hidden');controls.enabled=true;
+  if(!restore&&level===1&&!advance&&!qs.get('seed')&&!qs.get('nointro'))startIntro();
   sound.init();sound.resume();sound.stopAll();sound.loop('wind',.22);sound.loop('wind2',.10);stepAcc=0;prevMummyState='';lastPX=player.x;lastPZ=player.z;
   // a click is needed for pointer lock; touch devices do not need it
 }
+// stage 10: scripted intro - the explorer walks in, the gate slams shut, he lights the torch
+function startIntro(){
+  state='intro';introT=0;controls.enabled=false;$('hud').classList.add('hidden');
+  introYaw=player.yaw;explorer.grp.visible=true;explorer.override='walk';
+  const fx=-Math.sin(introYaw),fz=-Math.cos(introYaw);
+  explorer.grp.position.set(player.x-fx*2.4,0,player.z-fz*2.4);
+  explorer.grp.rotation.y=introYaw+Math.PI;
+  const gx=player.x-fx*3.3,gz=player.z-fz*3.3;
+  const slab=new THREE.Mesh(new THREE.BoxGeometry(CELL+.4,3.6,.6),new THREE.MeshStandardMaterial({color:0x6b5b45,roughness:.92}));
+  slab.position.set(gx,3.4,gz);slab.rotation.y=introYaw;scene.add(slab);
+  introGate={mesh:slab,y0:3.4,y1:1.7,t:0,x:gx,z:gz,dropped:false,lit:false};
+  hand.set(false);
+  $('btnSkip').textContent=STR[lang].skip;$('btnSkip').classList.remove('hidden');
+}
+function introUpdate(dt){
+  introT+=dt;const g=explorer.grp;explorer.mixer.update(dt);
+  const fx=-Math.sin(introYaw),fz=-Math.cos(introYaw);
+  if(introT<2.2){
+    g.position.x+=fx*1.15*dt;g.position.z+=fz*1.15*dt;
+    camera.position.set(g.position.x-fx*3.2,2.35,g.position.z-fz*3.2);
+    camera.lookAt(g.position.x,1.15,g.position.z);
+  }else if(introT<2.9){
+    explorer.override='idle';
+    if(!introGate.dropped){introGate.dropped=true;sound.play('door',.95)}
+    introGate.t=Math.min(1,introGate.t+dt/.45);introGate.mesh.position.y=introGate.y0-(introGate.y0-introGate.y1)*introGate.t;
+    camera.position.set(g.position.x-fx*3.0,2.2,g.position.z-fz*3.0);
+    camera.lookAt(g.position.x,1.15,g.position.z);
+  }else if(introT<4.4){
+    if(!introGate.lit){introGate.lit=true;hand.set(true);hand.light.intensity=0}
+    hand.light.intensity=Math.min(30,hand.light.intensity+dt*45);
+    const wp=camera.worldToLocal(new THREE.Vector3(g.position.x,1.3,g.position.z));
+    hand.light.position.copy(wp);hand.glow.position.copy(wp);
+    camera.position.set(g.position.x-fx*2.7,2.05,g.position.z-fz*2.7);
+    camera.lookAt(g.position.x,1.1,g.position.z);
+  }else endIntro();
+}
+function endIntro(){
+  if(state!=='intro')return;
+  const g=explorer.grp;
+  player.x=g.position.x;player.z=g.position.z;player.yaw=introYaw;
+  if(blocked(maze,player.x,player.z)){const[sx,sz]=maze.start;player.x=(sx+.5)*CELL;player.z=(sz+.5)*CELL}
+  const f=$('fade');f.classList.add('on');
+  setTimeout(()=>{
+    state='play';introT=-1;controls.enabled=true;$('hud').classList.remove('hidden');$('btnSkip').classList.add('hidden');
+    if(introGate){maze.obstacles.push({x:introGate.x,z:introGate.z,r:1.3});introGate.mesh.position.y=introGate.y1}
+    explorer.override=null;hand.set(true);hand.light.intensity=30;applyCam();updateStats();
+    f.classList.remove('on')},450);
+}
+// stage 10: shop - coins buy oil, hearts and torch upgrades (virtual currency only)
+function openShop(){refreshShop();$('panel-shop').classList.remove('hidden')}
+function closeShop(){$('panel-shop').classList.add('hidden')}
+function refreshShop(){const s=STR[lang];$('shopTitle').textContent=s.shop+' · ◈ '+coins;
+  $('shopOilN').textContent=s.shopOil;$('shopOil').textContent='◈ '+PRICES.oil;$('shopOil').disabled=coins<PRICES.oil||fuel>=100;
+  $('shopHealN').textContent=s.shopHeal;$('shopHeal').textContent='◈ '+PRICES.heal;$('shopHeal').disabled=coins<PRICES.heal||hearts>=3;
+  $('shopUpgN').textContent=s.shopUpg+(burnUpg?' ('+burnUpg+'/2)':'');$('shopUpg').textContent=burnUpg>=2?s.maxed:'◈ '+PRICES.upg;$('shopUpg').disabled=coins<PRICES.upg||burnUpg>=2;
+  $('shopClose').textContent=s.close}
+function buy(k){
+  if(k==='oil'){if(coins<PRICES.oil||fuel>=100)return;coins-=PRICES.oil;fuel=100}
+  else if(k==='heal'){if(coins<PRICES.heal||hearts>=3)return;coins-=PRICES.heal;hearts=Math.min(3,hearts+1)}
+  else{if(coins<PRICES.upg||burnUpg>=2)return;coins-=PRICES.upg;burnUpg++}
+  sound.play('stone',.25);updateStats();refreshShop()}
+function showRecords(){const deep=+(localStorage.getItem('coa_deepest')||0);
+  $('mRecords').textContent=deep?STR[lang].records+': '+STR[lang].recLvl+' '+deep:''}
 function pause(){if(state==='play'){state='pause';controls.enabled=false;if(document.pointerLockElement)document.exitPointerLock();saveGame(localStorage,gameState());show('pause')}else if(state==='pause')resume()}
 function resume(){state='play';controls.enabled=true;show(null)}
 controls.onPause=pause;controls.onTorch=()=>{if(state==='play')hand.set(!hand.on)};
@@ -215,16 +287,22 @@ controls.onInteract=()=>{if(state!=='play'||!player||!maze)return;
       $('noteText').textContent=(lang==='ar'?NOTES_AR:NOTES_EN)[idx];
       $('noteClose').textContent=STR[lang].noteClose;
       $('notePanel').classList.remove('hidden');noteOpen=true}}};
-$('mStart').onclick=()=>{seed=+(qs.get('seed'))||Math.floor(Math.random()*1e6)+1;newGame()};
+$('mStart').onclick=()=>{seed=+(qs.get('seed'))||Math.floor(Math.random()*1e6)+1;level=1;runSeed=seed;newGame()};
 $('mControls').onclick=()=>{$('ctrlBox').classList.remove('hidden')};$('mBack').onclick=()=>{$('ctrlBox').classList.add('hidden')};
 $('mLang').onclick=toggleLang;$('mQual').onclick=cycleQuality;$('pQual').onclick=cycleQuality;$('pLang').onclick=toggleLang;
 $('pSens').onclick=()=>{sensI=(sensI+1)%3;localStorage.setItem('coa_sens',sensI);applySettings()};
 $('pCtl').onclick=()=>{ctlI=(ctlI+1)%2;localStorage.setItem('coa_ctl',ctlI);applySettings()};
 $('pCam').onclick=()=>{camI=(camI+1)%2;localStorage.setItem('coa_cam',camI);applySettings()};
 $('pSize').onclick=()=>{sizeI=(sizeI+1)%3;localStorage.setItem('coa_size',sizeI);applySettings()};
-$('pResume').onclick=resume;$('pNew').onclick=()=>{seed=Math.floor(Math.random()*1e6)+1;newGame()};$('pMenu').onclick=()=>{state='menu';show('menu')};
+$('pResume').onclick=resume;$('pNew').onclick=()=>{seed=Math.floor(Math.random()*1e6)+1;level=1;runSeed=seed;newGame()};$('pMenu').onclick=()=>{state='menu';show('menu')};
 $('wAgain').onclick=()=>{seed=Math.floor(Math.random()*1e6)+1;newGame()};$('wMenu').onclick=()=>{state='menu';show('menu')};
-$('lRetry').onclick=()=>{newGame()};$('lMenu').onclick=()=>{state='menu';show('menu')};
+$('lRetry').onclick=()=>{seed=runSeed+level*7919;newGame()};
+$('wNext').onclick=()=>{level++;seed=runSeed+level*7919;newGame(null,true)};
+$('mDiff').onclick=()=>{diffI=(diffI+1)%3;localStorage.setItem('coa_diff',diffI);applySettings()};
+$('btnShop').onclick=()=>{if(state==='play')pause();openShop()};
+$('pShop').onclick=openShop;$('wShop').onclick=openShop;$('shopClose').onclick=closeShop;
+$('shopOil').onclick=()=>buy('oil');$('shopHeal').onclick=()=>buy('heal');$('shopUpg').onclick=()=>buy('upg');
+$('btnSkip').onclick=()=>endIntro();$('lMenu').onclick=()=>{state='menu';show('menu')};
 // stage 7: continue from the last checkpoint
 $('mCont').onclick=()=>{const d=loadSave(localStorage);if(d)newGame(d)};
 $('lCont').onclick=()=>{const d=loadSave(localStorage);if(d)newGame(d)};
@@ -238,6 +316,7 @@ applyLang();refreshCont();
 let last=performance.now(),acc=0,frames=0,fpsT=0,fps=60;
 function frame(now,noRender){
   const dt=Math.min(.1,(now-last)/1000);last=now;
+  if(state==='intro'&&player)introUpdate(dt);
   if(state==='play'&&player){
     player.update(dt,controls.sample());tPlay+=dt;
     saveT+=dt;if(saveT>=8){saveT=0;saveGame(localStorage,gameState())}
@@ -260,7 +339,7 @@ function frame(now,noRender){
       const wp=camera.worldToLocal(new THREE.Vector3(player.x,player.y-.1,player.z));
       hand.light.position.copy(wp);hand.glow.position.set(wp.x,wp.y-.25,wp.z);
       if(explorer){explorer.grp.position.set(player.x,0,player.z);explorer.grp.rotation.y=player.yaw+Math.PI;
-        const want=player.speed>3.6?'run':player.speed>.25?'walk':'idle';
+        const want=explorer.override||(player.speed>3.6?'run':player.speed>.25?'walk':'idle');
         for(const[n,a]of Object.entries(explorer.acts)){const t=n===want?1:0;a.weight+=(t-a.weight)*Math.min(1,dt*10)}
         explorer.mixer.update(dt)}
     }else{
@@ -277,7 +356,7 @@ function frame(now,noRender){
     mapT+=dt;if(mapT>.15){mapT=0;revealMap();drawMap();updateStats()}
     timeLeft-=dt;if(timeLeft<=0){timeLeft=0;updateStats();lose('timeUp')}
     invT=Math.max(0,invT-dt);flashT=Math.max(0,flashT-dt);$('flash').style.opacity=Math.min(1,flashT*2.4);
-    if(hand.on){fuel-=dt*.55;if(fuel<=0){fuel=0;hand.set(false);showToast(STR[lang].torchOut)}else if(fuel<20&&!fuelWarned){fuelWarned=true;showToast(STR[lang].fuelLow)}if(fuel>25)fuelWarned=false}
+    if(hand.on){fuel-=dt*DIFF[diffI].burn*Math.pow(.8,burnUpg);if(fuel<=0){fuel=0;hand.set(false);showToast(STR[lang].torchOut)}else if(fuel<20&&!fuelWarned){fuelWarned=true;showToast(STR[lang].fuelLow)}if(fuel>25)fuelWarned=false}
     if(items){const got=items.update(now/1000,dt,player.x,player.z);
       for(const g of got){if(g==='key'){haveKey=true;showToast(STR[lang].toastKey);$('hint').textContent=STR[lang].objDoor;inv.flag('key');inv.add('key',STR[lang].itKey,STR[lang].srcKey,tPlay)}
         else if(g==='oil'){fuel=Math.min(100,fuel+50);showToast(STR[lang].toastOil);inv.add('oil',STR[lang].itOil,STR[lang].srcCorr,tPlay)}
@@ -292,7 +371,7 @@ function frame(now,noRender){
     if(mummy){
       const sp=player.speed,noiseR=sp<.5?1.5:sp<3.6?4:9;
       if(mummy.state!==prevMummyState){if(mummy.state==='chase')sound.play('roar',.75);prevMummyState=mummy.state}
-      mummy.update(dt,player.x,player.z,noiseR,hand.on);
+      mummy.update(dt*DIFF[diffI].spd,player.x,player.z,noiseR,hand.on);
       anubisHitT=Math.max(0,anubisHitT-dt);
       const md=Math.hypot(player.x-mummy.x,player.z-mummy.z);
       // The Guardian only lands a hit at close range during a committed chase.
@@ -311,7 +390,7 @@ function frame(now,noRender){
     }
     // stage 5b: the Wraith - freezes in torchlight; on touch it drains fuel and slips away
     if(stalker){
-      const sev=stalker.update(dt,player.x,player.z,player.yaw,hand.on);
+      const sev=stalker.update(dt*DIFF[diffI].spd,player.x,player.z,player.yaw,hand.on);
       for(const e of sev)if(e.type==='strike'){
         fuel=Math.max(0,fuel-35);flashT=.5;shakeT=.3;updateStats();
         sound.play('growl',.5);sound.play('whisper'+(1+Math.floor(Math.random()*3)),.6);
@@ -351,7 +430,7 @@ function frame(now,noRender){
 requestAnimationFrame(frame);
 $('noteClose').addEventListener('click',()=>{$('notePanel').classList.add('hidden');noteOpen=false});
 function applyWatcherEvent(e){if(e.type==='vanish'){sound.play('whisper'+(1+Math.floor(Math.random()*3)),.55);sound.play('stone',.3)}}
-window.__game={sound,get state(){return state},get horror(){return horror},get player(){return player},get maze(){return maze},get fps(){return fps},newGame,camera,renderer,scene,hand,controls,get world(){return world},get items(){return items},get traps(){return traps},get puzzle(){return puzzle},get discs(){return discs},get mummy(){return mummy},get watchers(){return watchers},get stalker(){return stalker},get explore(){return explore},get nearAct(){return nearAct},get hearts(){return hearts},get coins(){return coins},get haveKey(){return haveKey},get timeLeft(){return timeLeft},get fuel(){return fuel},get inv(){return inv},get camI(){return camI},get ctlI(){return ctlI},get explorer(){return explorer},lose,winExit,debug:{setHearts(v){hearts=v;updateStats()},setFuel(v){fuel=v},setCam(v){camI=v;localStorage.setItem('coa_cam',v);applySettings()},step(ms=16){frame(last+ms,true)},render(){renderer.render(scene,camera)},setCtl(v){ctlI=v;localStorage.setItem('coa_ctl',v);applySettings()},saveNow(){return saveGame(localStorage,gameState())},exploreStats(){return exploreStats({maze,seen,explore,puzzle,discs})},forceEvent(t){if(!horror)return null;const e=horror.force(t);applyEvent(e);return e},forceVanish(){if(!watchers)return null;const e=watchers.forceVanish(player.x,player.z);if(e)applyWatcherEvent(e);return e}}};
+window.__game={sound,get state(){return state},get horror(){return horror},get player(){return player},get maze(){return maze},get fps(){return fps},newGame,camera,renderer,scene,hand,controls,get world(){return world},get items(){return items},get traps(){return traps},get puzzle(){return puzzle},get discs(){return discs},get mummy(){return mummy},get watchers(){return watchers},get stalker(){return stalker},get explore(){return explore},get nearAct(){return nearAct},get hearts(){return hearts},get coins(){return coins},get haveKey(){return haveKey},get timeLeft(){return timeLeft},get fuel(){return fuel},get inv(){return inv},get camI(){return camI},get ctlI(){return ctlI},get level(){return level},get diffI(){return diffI},get burnUpg(){return burnUpg},get introT(){return introT},get explorer(){return explorer},lose,winExit,debug:{setHearts(v){hearts=v;updateStats()},setFuel(v){fuel=v},setCam(v){camI=v;localStorage.setItem('coa_cam',v);applySettings()},step(ms=16){frame(last+ms,true)},render(){renderer.render(scene,camera)},setCtl(v){ctlI=v;localStorage.setItem('coa_ctl',v);applySettings()},setCoins(v){coins=v;updateStats()},setDiff(v){diffI=v;applySettings()},buy,openShop,closeShop,skipIntro(){endIntro()},saveNow(){return saveGame(localStorage,gameState())},exploreStats(){return exploreStats({maze,seen,explore,puzzle,discs})},forceEvent(t){if(!horror)return null;const e=horror.force(t);applyEvent(e);return e},forceVanish(){if(!watchers)return null;const e=watchers.forceVanish(player.x,player.z);if(e)applyWatcherEvent(e);return e}}};
 // ---- test hooks (only active with query params) ----
 if(qs.get('shot')){(async()=>{seed=+qs.get('seed')||5;await newGame();const n=+qs.get('shot');const path=solve(maze);
   const idx=n===1?0:n===2?Math.floor(path.length*.4):Math.floor(path.length*.92);const c=path[idx],nx=path[Math.min(idx+1,path.length-1)];

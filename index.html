@@ -6,10 +6,11 @@
 <link rel="stylesheet" href="css/style.css">
 <link rel="icon" href="assets/icon.svg">
 </head><body>
-<canvas id="game"></canvas><div id="vig"></div>
+<canvas id="game"></canvas><div id="vig"></div><div id="fade"></div><button id="btnSkip" class="hidden"></button>
 <div id="hud" class="hidden">
-  <div id="stats"><span id="stHearts"></span><span id="stTime"></span><span id="stCoins"></span><span id="stKey"></span><span id="stFuel"><i></i></span></div>
+  <div id="stats"><span id="stHearts"></span><span id="stLvl"></span><span id="stTime"></span><span id="stCoins"></span><span id="stKey"></span><span id="stFuel"><i></i></span></div>
   <button id="btnBag" aria-label="bag">&#x1F392;</button>
+  <button id="btnShop" aria-label="shop">&#x1F6D2;</button>
   <div id="hint"></div>
   <button id="btnPause" aria-label="pause">II</button>
   <div id="moveZone"></div>
@@ -37,16 +38,21 @@
 <path d="M60 30 C54 26 56 20 60 19 C64 20 66 26 60 30 Z" fill="#e8c26a"/>
 <path d="M22 104 C34 114 86 114 98 104 M26 112 C40 122 80 122 94 112"/>
 </svg><h1 id="logoEn">CURSE OF AMUN</h1><h2 id="logoAr" dir="rtl">لعنة آمون</h2><p id="tag" dir="rtl"></p></div>
-  <div class="col"><button id="mCont" class="gold hidden"></button><button id="mStart" class="gold"></button><button id="mControls"></button><button id="mQual"></button><button id="mLang"></button></div>
+  <div id="mRecords" dir="auto"></div><div class="col"><button id="mCont" class="gold hidden"></button><button id="mStart" class="gold"></button><button id="mControls"></button><button id="mDiff"></button><button id="mQual"></button><button id="mLang"></button></div>
   <div id="ctrlBox" class="panel hidden"><pre id="ctrlText"></pre><button id="mBack"></button></div>
 </div>
 <div id="screen-loading" class="screen hidden"><h1>CURSE OF AMUN</h1><p id="loadText"></p><div class="bar"><i></i></div></div>
-<div id="screen-pause" class="screen hidden"><h1 id="pTitle"></h1><div class="col"><button id="pResume" class="gold"></button><button id="pNew"></button><button id="pQual"></button><button id="pSens"></button><button id="pCtl"></button><button id="pCam"></button><button id="pSize"></button><button id="pLang"></button><button id="pMenu"></button></div></div>
+<div id="panel-shop" class="panel hidden"><h2 id="shopTitle"></h2>
+  <div class="shopRow"><span id="shopOilN"></span><button id="shopOil" class="gold"></button></div>
+  <div class="shopRow"><span id="shopHealN"></span><button id="shopHeal" class="gold"></button></div>
+  <div class="shopRow"><span id="shopUpgN"></span><button id="shopUpg" class="gold"></button></div>
+  <button id="shopClose"></button></div>
+<div id="screen-pause" class="screen hidden"><h1 id="pTitle"></h1><div class="col"><button id="pResume" class="gold"></button><button id="pNew"></button><button id="pShop"></button><button id="pQual"></button><button id="pSens"></button><button id="pCtl"></button><button id="pCam"></button><button id="pSize"></button><button id="pLang"></button><button id="pMenu"></button></div></div>
 <div id="bagPanel" class="hidden"><h3 id="bagTitle"></h3><div id="bagRows"></div><button id="bagClose"></button></div>
 <div id="notePanel" class="hidden"><h3 id="noteTitle"></h3><p id="noteText"></p><button id="noteClose"></button></div>
 <div id="toast" class="hidden"></div><div id="flash"></div>
 <div id="screen-lose" class="screen hidden"><h1 id="lTitle"></h1><p id="lSub"></p><div class="col"><button id="lCont" class="gold hidden"></button><button id="lRetry" class="gold"></button><button id="lMenu"></button></div></div>
-<div id="screen-win" class="screen hidden"><h1 id="wTitle"></h1><p id="wSub"></p><p id="wTime"></p><p id="wExplore"></p><div class="col"><button id="wAgain" class="gold"></button><button id="wMenu"></button></div></div>
+<div id="screen-win" class="screen hidden"><h1 id="wTitle"></h1><p id="wSub"></p><p id="wTime"></p><p id="wExplore"></p><div class="col"><button id="wNext" class="gold"></button><button id="wShop"></button><button id="wAgain" class="gold hidden"></button><button id="wMenu"></button></div></div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
 <script type="module" src="js/main.js"></script>
 </body></html>

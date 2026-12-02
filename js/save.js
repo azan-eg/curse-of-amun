@@ -20,7 +20,7 @@ export function exploreStats(g){
 // serializable checkpoint. Item/coffin/note indices are stable because placement is seeded.
 export function snapshot(g){
   return {
-    v:1,when:Date.now(),seed:g.seed,size:g.size,tPlay:g.tPlay,
+    v:1,when:Date.now(),seed:g.seed,size:g.size,tPlay:g.tPlay,level:g.level||1,runSeed:g.runSeed||g.seed,burnUpg:g.burnUpg||0,
     px:g.player.x,pz:g.player.z,yaw:g.player.yaw,pitch:g.player.pitch||0,
     hearts:g.hearts,timeLeft:g.timeLeft,coins:g.coins,haveKey:g.haveKey,fuel:g.fuel,
     itemsTaken:g.items?g.items.list.map((o,i)=>o.taken?i:-1).filter(i=>i>=0):[],
